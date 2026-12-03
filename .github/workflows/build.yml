@@ -1,4 +1,4 @@
-name: 构建 XG-040G-MF 固件
+name: 构建 XG-040G-MF / MD 固件
 
 # 推送到 main 自动开始构建；也可在 Actions 页面手动触发
 on:
@@ -28,10 +28,13 @@ jobs:
       fail-fast: false          # 一个机型失败不影响其他继续产出
       matrix:
         include:
-          # 用户指定：只生成 XG-040G-MF（AN7583）固件（2026-12-03）
+          # 用户指定：生成 XG-040G-MF（AN7583）与 XG-040G-MD（AN7581）固件（2026-12-03）
           - model: xg-040g-mf
             profile: nokia_xg-040g-mf-ubi
             subtarget: an7583
+          - model: xg-040g-md
+            profile: nokia_xg-040g-md-ubi
+            subtarget: an7581
     env:
       FORCE_UNSAFE_CONFIGURE: "1"
     steps:
@@ -137,5 +140,5 @@ jobs:
           TAG="fw-$(date +%Y%m%d-%H%M%S)-${GITHUB_RUN_NUMBER}"
           gh release create "$TAG" dist/* \
             --repo "$GITHUB_REPOSITORY" \
-            --title "XG-040G-MF 定制版 $(date +%Y%m%d-%H%M)" \
-            --notes "机型：xg-040g-mf（AN7583）；按用户要求不集成 PassWall、上网时间控制（accesscontrol）、微信推送（wechatpush）；代理：OpenClash（Mihomo 核心）；QModem + 短信转发器 + ONU/NPU 插件 + 调优（BBR/RPS）+ htop。" || true
+            --title "XG-040G-MF / MD 定制版 $(date +%Y%m%d-%H%M)" \
+            --notes "机型：xg-040g-mf（AN7583）/ xg-040g-md（AN7581）；按用户要求不集成 PassWall、上网时间控制（accesscontrol）、微信推送（wechatpush）、ddnsto 远程访问；代理：OpenClash（Mihomo 核心）；QModem + 短信转发器 + ONU/NPU 插件 + 调优（BBR/RPS）+ htop。" || true

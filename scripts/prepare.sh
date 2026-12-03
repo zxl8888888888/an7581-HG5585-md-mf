@@ -102,24 +102,9 @@ echo "默认主题：Argon（feed 版）；唯一主题"
 endg
 
 # ---------------------------------------------------------------
-# 2.5b) ddnsto 内网穿透（koolcenter 官方闭源 ipk，中文界面）
-#       闭源预编译包无法走 buildroot feeds，构建时下载进 files/，
-#       首次开机由 uci-defaults 执行 opkg 离线安装并注册自启
+# 2.5b) ddnsto 内网穿透已按用户要求移除（2026-12-03）：
+#       不再下载离线 ipk，不再生成首启安装脚本。
 # ---------------------------------------------------------------
-group "下载 ddnsto 离线包"
-DDNSTO_BASE="http://fw.koolcenter.com/binary/ddnsto/openwrt"
-mkdir -p "$SRC/files/root"
-for f in standard/4.2.8/ddnsto_aarch64.ipk luci-app-ddnsto.ipk luci-i18n-ddnsto-zh-cn.ipk; do
-  fn="$(basename "$f")"
-  curl -fsSLk "$DDNSTO_BASE/$f" -o "$SRC/files/root/$fn" || { echo "::error::ddnsto 下载失败: $fn"; exit 1; }
-  [ -s "$SRC/files/root/$fn" ] || { echo "::error::ddnsto 包为空: $fn"; exit 1; }
-done
-for f in ddnsto_aarch64.ipk luci-app-ddnsto.ipk luci-i18n-ddnsto-zh-cn.ipk; do
-  test -s "$SRC/files/root/$f" || { echo "::error::ddnsto 包缺失: $f"; exit 1; }
-done
-ls -lh "$SRC/files/root/" | grep ipk
-echo "ddnsto 三个离线包就绪（客户端 4.2.8 + LuCI 界面 + 中文包）"
-endg
 
 # ---------------------------------------------------------------
 # 2.5c) 上网时间控制（luci-app-accesscontrol）与微信推送（wechatpush）
@@ -174,8 +159,8 @@ mkdir -p "$OVL/etc/uci-defaults" "$OVL/etc/openclash/core" "$OVL/etc/config"
 # 3.0 静态配置文件化：原 uci-defaults 里的纯配置项（luci 主题语言 / 时区 /
 #     NPU 卸载 / dnsmasq 缓存）改为从源树复制包默认 config 后增量修改，
 #     以 files 覆盖进 rootfs —— 首启即终态，彻底消除 uci-defaults 并行
-#     commit race；运行时逻辑类脚本（wifi/zte-wan/lan25g/qmodem/smsf/
-#     ddnsto）仍保留 uci-defaults。每步带校验，失败即中断构建。
+#     commit race；运行时逻辑类脚本（wifi/zte-wan/lan25g/qmodem/smsf）
+#     仍保留 uci-defaults。每步带校验，失败即中断构建。
 # ---------------------------------------------------------------
 group "静态配置文件化（luci / system / firewall / dhcp）"
 
@@ -669,22 +654,9 @@ esac
 #     （files/etc/config/luci，首启即终态）；Argon 包自带 30- 迁移脚本
 #     的写入值与静态文件一致（mediaurlbase=argon），即使后 commit 也幂等，
 #     原 99-lang-theme / 30_luci-theme-argon 两个脚本删除，race 根除。
-# 3.5 远程访问：ddnsto 内网穿透（首次开机离线安装三件套并注册自启）
-cat > "$OVL/etc/uci-defaults/99-ddnsto" <<'TS'
-#!/bin/sh
-# 首次开机安装 ddnsto 离线包（闭源预编译 ipk 无法走 buildroot feeds）
-# 安装顺序：主程序 → LuCI 界面 → 中文语言包，然后注册开机自启
-opkg install /root/ddnsto_aarch64.ipk 2>/dev/null
-opkg install /root/luci-app-ddnsto.ipk 2>/dev/null
-opkg install /root/luci-i18n-ddnsto-zh-cn.ipk 2>/dev/null
-if command -v ddnsto >/dev/null 2>&1; then
-  /etc/init.d/ddnsto enable 2>/dev/null || true
-  rm -f /root/ddnsto_aarch64.ipk /root/luci-app-ddnsto.ipk /root/luci-i18n-ddnsto-zh-cn.ipk
-else
-  logger -t ddnsto "离线安装失败，ipk 保留在 /root/ 供手动排查"
-fi
-exit 0
-TS
+# 3.5 远程访问：ddnsto 已按用户要求移除（2026-12-03），不再生成 99-ddnsto
+[ ! -e "$OVL/etc/uci-defaults/99-ddnsto" ] || {
+  echo "::error::99-ddnsto 首启脚本不应存在（用户要求不集成 ddnsto）"; exit 1; }
 
 chmod +x "$OVL/etc/uci-defaults/"*
 endg
@@ -913,9 +885,9 @@ if grep -Eq '^CONFIG_PACKAGE_(luci-app-passwall|luci-app-passwall2|xray-core|sin
   grep -E '^CONFIG_PACKAGE_.*(passwall|xray|sing-box|accesscontrol|wechatpush|serverchan)' .config || true
   exit 1
 fi
-# 反向校验：Tailscale 已由 ddnsto 取代，若依赖残留被连带选中则立即失败
+# 反向校验：Tailscale 不集成（ddnsto 也已按用户要求移除），若依赖残留被连带选中则立即失败
 if grep -Eq '^CONFIG_PACKAGE_(tailscale|luci-app-tailscale)=y$' .config; then
-  echo "::error::tailscale 不应被选中（远程访问已由 ddnsto 离线包取代）"
+  echo "::error::tailscale 不应被选中（用户要求不集成远程访问类插件）"
   grep -E '^CONFIG_PACKAGE_.*tailscale' .config || true
   exit 1
 fi
