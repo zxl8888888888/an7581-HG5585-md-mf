@@ -70,9 +70,7 @@ endg
 #      两者都提供 airoha-ponctl / airoha-pon-daemons / airoha-pon-debug，
 #      同时启用会产生同名包冲突
 #    - luci-app-openclash / luci-app-cpufreq 由 immortalwrt/luci feed 提供
-#    - luci-app-passwall 由 Openwrt-Passwall/passwall feed 提供，
-#      依赖包（xray-core/tcping/geoview/chinadns-ng 等）来自 passwall_packages feed，
-#      它与 immortalwrt/packages 存在同名包（tcping 等），必须后注册以覆盖
+#    - PassWall 已按用户要求移除（2026-12-03），不再引入 passwall feeds
 # ---------------------------------------------------------------
 group "写入 feeds.conf"
 cat > feeds.conf <<'FEEDS'
@@ -84,8 +82,6 @@ src-git video https://github.com/openwrt/video.git
 src-git pon_drivers https://github.com/pbs05/openwrt-pon-drivers.git
 src-git onu https://github.com/naoki66/OpenWrt_ONU_CONFIG.git;main
 src-git qmodem https://github.com/FUjr/QModem.git;main
-src-git passwall_packages https://github.com/Openwrt-Passwall/openwrt-passwall-packages.git
-src-git passwall https://github.com/Openwrt-Passwall/openwrt-passwall.git
 FEEDS
 cat feeds.conf
 ./scripts/feeds update -a
@@ -126,30 +122,10 @@ echo "ddnsto 三个离线包就绪（客户端 4.2.8 + LuCI 界面 + 中文包�
 endg
 
 # ---------------------------------------------------------------
-# 2.5c) luci-app-accesscontrol（上网时段管控，afala2020 版）
-#       单包仓库且 immortalwrt/luci 未收录，clone 拷入 package/（与 NPU 包同模式）。
-#       原版 Makefile 用相对路径 include ../../luci.mk（仅 feed 子目录层级有效），
-#       拷入 package/ 顶层后解析失败导致包被构建系统静默跳过，须改为 $(TOPDIR) 绝对路径。
-#       wechatpush（微信推送）已由 immortalwrt/luci feed 直接收录，无需拷入。
+# 2.5c) 上网时间控制（luci-app-accesscontrol）与微信推送（wechatpush）
+#       已按用户要求移除（2026-12-03）：不再 clone 拷入 accesscontrol，
+#       wechatpush 虽在 immortalwrt/luci feed 中但不再选中。
 # ---------------------------------------------------------------
-group "引入 luci-app-accesscontrol (afala2020)"
-AC_DIR="$SRC/package/luci-app-accesscontrol"
-if [ ! -f "$AC_DIR/Makefile" ]; then
-  rm -rf /tmp/accesscontrol-src
-  git clone --depth 1 https://github.com/afala2020/luci-app-accesscontrol.git /tmp/accesscontrol-src
-  mkdir -p "$AC_DIR"
-  cp -a /tmp/accesscontrol-src/. "$AC_DIR/"
-  rm -rf /tmp/accesscontrol-src
-fi
-sed -i 's|include ../../luci.mk|include $(TOPDIR)/feeds/luci/luci.mk|' "$AC_DIR/Makefile"
-# po 目录名对齐官方规范：旧式 zh-cn → zh_Hans（官方语言代码，i18n 包名仍为 -zh-cn，
-# 且受已有的 CONFIG_LUCI_LANG_zh_Hans=y 语言开关控制；否则开关名非法导致包不被选中）
-mv "$AC_DIR/po/zh-cn" "$AC_DIR/po/zh_Hans" 2>/dev/null || true
-test -d "$AC_DIR/po/zh_Hans" || { echo "::error::accesscontrol po 目录改名失败"; exit 1; }
-grep -q 'feeds/luci/luci.mk' "$AC_DIR/Makefile" || { echo "::error::accesscontrol Makefile include 修复失败"; exit 1; }
-grep -q 'LUCI_TITLE' "$AC_DIR/Makefile" || { echo "::error::luci-app-accesscontrol 源码不完整"; exit 1; }
-echo "luci-app-accesscontrol 就绪"
-endg
 
 # ---------------------------------------------------------------
 # 2.7) luci-app-airoha-npu 覆盖为 rchen14b 版（带 CPU PLL 超频）
@@ -896,7 +872,7 @@ endg
 # 严格校验：用户要求的包必须全部入选
 for p in luci-app-onu luci-app-pon-status airoha-ponctl airoha-pond airoha-pon-debug \
          luci-app-airoha-npu luci-app-qmodem-next qmodem sms-forwarder-next luci-app-openclash \
-         luci-app-passwall xray-core luci-app-cpufreq \
+         luci-app-cpufreq \
          zoneinfo-core zoneinfo-asia \
          luci-theme-argon luci-i18n-base-zh-cn \
          usb-modeswitch kmod-usb-net-qmi-wwan chat comgt \
@@ -909,11 +885,10 @@ for p in luci-app-onu luci-app-pon-status airoha-ponctl airoha-pond airoha-pon-d
          luci-app-upnp luci-i18n-upnp-zh-cn \
          luci-app-nlbwmon luci-i18n-nlbwmon-zh-cn \
          sqm-scripts luci-app-sqm luci-i18n-sqm-zh-cn \
-         luci-compat luci-app-accesscontrol luci-i18n-accesscontrol-zh-cn \
-         luci-app-wechatpush luci-i18n-wechatpush-zh-cn \
+         luci-compat \
          udpxy luci-app-udpxy luci-i18n-udpxy-zh-cn \
          adguardhome luci-app-adguardhome luci-i18n-adguardhome-zh-cn \
-         jq bash iputils-arping ${EXTRA_REQUIRED_PKGS:-}; do
+         jq bash ${EXTRA_REQUIRED_PKGS:-}; do
   if ! grep -q "^CONFIG_PACKAGE_${p}=y$" .config; then
     echo "::error::配置缺少 ${p}"
     exit 1
@@ -930,11 +905,12 @@ if [[ "$MODEL" == "hg5585f-ct" ]]; then
     exit 1
   }
 fi
-# 反向校验：PassWall2/sing-box 已由 PassWall+Xray 取代，若 feeds 解析后被
-# 连带选中（依赖残留）则立即失败，避免 opkg 安装阶段才暴露文件冲突
-if grep -Eq '^CONFIG_PACKAGE_(luci-app-passwall2|sing-box)=y$' .config; then
-  echo "::error::luci-app-passwall2/sing-box 不应被选中（代理已由 PassWall+Xray 内核取代）"
-  grep -E '^CONFIG_PACKAGE_.*passwall|^CONFIG_PACKAGE_sing-box' .config || true
+# 反向校验：用户要求不集成 PassWall（含 PassWall2/Xray/sing-box）、
+# 上网时间控制（accesscontrol）、微信推送（wechatpush/serverchan），
+# 若 feeds 解析后被依赖残留连带选中则立即失败
+if grep -Eq '^CONFIG_PACKAGE_(luci-app-passwall|luci-app-passwall2|xray-core|sing-box|luci-app-accesscontrol|luci-app-wechatpush|luci-app-serverchan)=y$' .config; then
+  echo "::error::passwall/accesscontrol/wechatpush 相关包不应被选中（用户要求不集成）"
+  grep -E '^CONFIG_PACKAGE_.*(passwall|xray|sing-box|accesscontrol|wechatpush|serverchan)' .config || true
   exit 1
 fi
 # 反向校验：Tailscale 已由 ddnsto 取代，若依赖残留被连带选中则立即失败
