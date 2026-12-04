@@ -32,11 +32,19 @@
 ## 全版本内置
 
 - **远程访问**：不集成 ddnsto（按用户要求移除，请用 WireGuard/Tailscale 等自建方案）
-- 常用插件全家桶：WOL 网络唤醒 / SmartDNS / 硬盘休眠 / UPnP / NLBW 流量统计 / SQM 智能队列（全中文）
-- EIP93 硬件加密引擎 + cryptodev、**CPU AES 硬件加速（ARMv8 Crypto Extensions / NEON 位切片）**、CPU 超频（devmem 路径）、airoha NPU 界面
+- 常用插件全家桶：SmartDNS / 硬盘休眠 / UPnP / SQM 智能队列（全中文）
+- EIP93 硬件加密引擎 + cryptodev、**CPU AES 硬件加速（ARMv8 Crypto Extensions / NEON 位切片，仅 XG-040G-MF）**、CPU 超频（devmem 路径）、airoha NPU 界面
 - 概览页 CPU 频率 / 温度 / 编译时间全部正常显示（autocore + 直读内核节点）
 - 中文界面（luci-i18n-zh-cn）、Argon 主题、kmod-tcp-bbr、TCP/RPS 调优
 - 个人版另有：QModem 全功能 v3.2.0（短信转发 / TTL 修整 / QFirehose）、USB 4G/5G 驱动栈（QMI/PPP/MT7xx）、FileBrowser、SMB 开箱即用、CPU 频率调节界面
+
+## 按需求移除（不回滚）
+
+- PassWall / Xray / sing-box、上网时间控制（accesscontrol）、微信推送（wechatpush）
+- ddnsto 远程访问、Tailscale
+- 网络唤醒（WOL）、网络带宽监视器（nlbwmon）、AdGuard Home
+
+构建脚本里有反向断言：这些包一旦被依赖残留带入 `CONFIG_PACKAGE_*=y`，构建直接失败，不会悄悄进固件。
 
 ## 刷机注意
 

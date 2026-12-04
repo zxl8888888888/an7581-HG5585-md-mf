@@ -65,6 +65,7 @@ endg
 
 # ---------------------------------------------------------------
 # 1.5) CPU AES 硬件加速（ARMv8 Crypto Extensions + NEON 位切片）
+#   本次仅 XG-040G-MF（AN7583）启用，XG-040G-MD（AN7581）按需求保持默认。
 #   AN7581 / AN7583 都是 4x Cortex-A53。SoC 侧还有一颗独立加密引擎
 #   EIP93（kmod-crypto-hw-eip93，DMA offload，已内置），但那是「外挂引擎」，
 #   不是 CPU 指令级加速。OpenWrt 通用内核配置把 arm64 的 AES 指令实现
@@ -78,6 +79,10 @@ endg
 #   不会崩溃、不会影响启动。
 # ---------------------------------------------------------------
 group "启用 CPU AES 硬件加速（ARMv8 CE + NEON）"
+# 用户指定：只有 XG-040G-MF（AN7583）加，XG-040G-MD（AN7581）保持原样
+if [ "$MODEL" != "xg-040g-mf" ]; then
+  echo "跳过：$MODEL 不加 AES 加速（用户指定仅 XG-040G-MF 启用）"
+else
 KCFG="target/linux/airoha/${SUBTARGET}/config-6.18"
 [ -f "$KCFG" ] || { echo "::error::缺少内核配置 $KCFG"; exit 1; }
 AES_SYMS="
@@ -109,6 +114,7 @@ for s in CONFIG_CRYPTO_AES_ARM64_CE CONFIG_CRYPTO_AES_ARM64_CE_BLK \
 done
 echo "已写入 $KCFG："
 grep -E '^CONFIG_CRYPTO_(AES_ARM64|GHASH_ARM64_CE|SHA[0-9]*_ARM64)' "$KCFG"
+fi
 endg
 
 # ---------------------------------------------------------------
@@ -899,15 +905,12 @@ for p in luci-app-onu luci-app-pon-status airoha-ponctl airoha-pond airoha-pon-d
          kmod-usb-serial-sierrawireless kmod-mtk-t7xx \
          autocore kmod-crypto-hw-eip93 kmod-cryptodev openssl-util \
          libopenssl-devcrypto kmod-tcp-bbr \
-         luci-app-wol luci-i18n-wol-zh-cn \
          smartdns luci-app-smartdns luci-i18n-smartdns-zh-cn \
          luci-app-hd-idle luci-i18n-hd-idle-zh-cn \
          luci-app-upnp luci-i18n-upnp-zh-cn \
-         luci-app-nlbwmon luci-i18n-nlbwmon-zh-cn \
          sqm-scripts luci-app-sqm luci-i18n-sqm-zh-cn \
          luci-compat \
          udpxy luci-app-udpxy luci-i18n-udpxy-zh-cn \
-         adguardhome luci-app-adguardhome luci-i18n-adguardhome-zh-cn \
          jq bash ${EXTRA_REQUIRED_PKGS:-}; do
   if ! grep -q "^CONFIG_PACKAGE_${p}=y$" .config; then
     echo "::error::配置缺少 ${p}"
@@ -937,6 +940,13 @@ fi
 if grep -Eq '^CONFIG_PACKAGE_(tailscale|luci-app-tailscale)=y$' .config; then
   echo "::error::tailscale 不应被选中（用户要求不集成远程访问类插件）"
   grep -E '^CONFIG_PACKAGE_.*tailscale' .config || true
+  exit 1
+fi
+# 反向校验：网络唤醒（wol）、网络带宽监视器（nlbwmon）、
+# AdGuard Home 均按用户要求不集成，若被依赖残留连带选中则立即失败
+if grep -Eq '^CONFIG_PACKAGE_(luci-app-wol|luci-app-nlbwmon|adguardhome|luci-app-adguardhome)=y$' .config; then
+  echo "::error::wol/nlbwmon/adguardhome 不应被选中（用户要求不集成）"
+  grep -E '^CONFIG_PACKAGE_.*(wol|nlbwmon|adguardhome)' .config || true
   exit 1
 fi
 # 语言开关是 HIDDEN 中文包能否被选中的前提，必须存在

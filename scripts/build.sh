@@ -46,20 +46,24 @@ endg
 #   刷机后可据此核对 /proc/crypto。
 # ---------------------------------------------------------------
 group "校验内核 AES 加速"
-KCFG_BUILT="$(find "$SRC/build_dir" -maxdepth 4 -type f -path '*linux-airoha*/linux-*/.config' 2>/dev/null | head -1)"
-if [ -n "$KCFG_BUILT" ]; then
-  echo "内核配置: ${KCFG_BUILT#$SRC/}"
-  if grep -qE '^CONFIG_CRYPTO_AES_ARM64_CE_BLK=y$' "$KCFG_BUILT"; then
-    echo "AES 硬件加速: 已编入（ARMv8 Crypto Extensions）"
-  elif grep -qE '^CONFIG_CRYPTO_AES_ARM64_BS=y$' "$KCFG_BUILT"; then
-    echo "::warning::仅 NEON 位切片生效（无 CE），仍快于通用 C 实现"
-  else
-    echo "::warning::内核配置里没有 AES 加速项，本次固件未加速"
-  fi
-  grep -E '^CONFIG_CRYPTO_(AES_ARM64|GHASH_ARM64_CE)' "$KCFG_BUILT" || true
-  grep -qE '^CONFIG_CRYPTO_DEV_EIP93=' "$KCFG_BUILT" && echo "EIP93 独立加密引擎: 已启用"
+if [ "$MODEL" != "xg-040g-mf" ]; then
+  echo "跳过：$MODEL 按需求未启用 AES 加速（仅 XG-040G-MF 加）"
 else
-  echo "::warning::未定位到内核 .config，跳过校验"
+  KCFG_BUILT="$(find "$SRC/build_dir" -maxdepth 4 -type f -path '*linux-airoha*/linux-*/.config' 2>/dev/null | head -1)"
+  if [ -n "$KCFG_BUILT" ]; then
+    echo "内核配置: ${KCFG_BUILT#$SRC/}"
+    if grep -qE '^CONFIG_CRYPTO_AES_ARM64_CE_BLK=y$' "$KCFG_BUILT"; then
+      echo "AES 硬件加速: 已编入（ARMv8 Crypto Extensions）"
+    elif grep -qE '^CONFIG_CRYPTO_AES_ARM64_BS=y$' "$KCFG_BUILT"; then
+      echo "::warning::仅 NEON 位切片生效（无 CE），仍快于通用 C 实现"
+    else
+      echo "::warning::内核配置里没有 AES 加速项，本次固件未加速"
+    fi
+    grep -E '^CONFIG_CRYPTO_(AES_ARM64|GHASH_ARM64_CE)' "$KCFG_BUILT" || true
+    grep -qE '^CONFIG_CRYPTO_DEV_EIP93=' "$KCFG_BUILT" && echo "EIP93 独立加密引擎: 已启用"
+  else
+    echo "::warning::未定位到内核 .config，跳过校验"
+  fi
 fi
 endg
 

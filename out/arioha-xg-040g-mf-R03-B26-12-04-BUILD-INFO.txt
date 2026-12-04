@@ -1,0 +1,7 @@
+固件名:   arioha-xg-040g-mf-R03-B26-12-04.itb
+机型:     xg-040g-mf
+Profile:  nokia_xg-040g-mf-ubi
+子目标:   airoha/an7583
+原始产物: ponwrt-airoha-an7583-nokia_xg-040g-mf-ubi-squashfs-sysupgrade.itb
+源码:     pbs05/ponwrt f6977f2 2026-11-16
+构建:     GitHub Actions run 4
