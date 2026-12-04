@@ -64,6 +64,54 @@ fi
 endg
 
 # ---------------------------------------------------------------
+# 1.5) CPU AES 硬件加速（ARMv8 Crypto Extensions + NEON 位切片）
+#   AN7581 / AN7583 都是 4x Cortex-A53。SoC 侧还有一颗独立加密引擎
+#   EIP93（kmod-crypto-hw-eip93，DMA offload，已内置），但那是「外挂引擎」，
+#   不是 CPU 指令级加速。OpenWrt 通用内核配置把 arm64 的 AES 指令实现
+#   全部关掉了（target/linux/generic/config-6.18 里全是 "# ... is not set"），
+#   所以 /proc/crypto 里只有 aes-generic，AES-GCM 只有几十 MB/s。
+#   这里在子目标 config-6.18 末尾覆盖打开（子目标配置在 generic 之后合并，
+#   后写的行生效）：
+#     - CE  : A53 若带 crypto 扩展，走 AESE/AESMC + PMULL 硬件指令
+#     - BS / NEON_BLK : 没有 CE 时用 NEON 位切片，仍有 2-4 倍提升
+#   内核在运行时用 cpufeature 探测，CPU 不支持时自动不注册、回退到 C 实现，
+#   不会崩溃、不会影响启动。
+# ---------------------------------------------------------------
+group "启用 CPU AES 硬件加速（ARMv8 CE + NEON）"
+KCFG="target/linux/airoha/${SUBTARGET}/config-6.18"
+[ -f "$KCFG" ] || { echo "::error::缺少内核配置 $KCFG"; exit 1; }
+AES_SYMS="
+CONFIG_CRYPTO_AES_ARM64
+CONFIG_CRYPTO_AES_ARM64_BS
+CONFIG_CRYPTO_AES_ARM64_CE
+CONFIG_CRYPTO_AES_ARM64_CE_BLK
+CONFIG_CRYPTO_AES_ARM64_CE_CCM
+CONFIG_CRYPTO_AES_ARM64_NEON_BLK
+CONFIG_CRYPTO_GHASH_ARM64_CE
+CONFIG_CRYPTO_SHA1_ARM64_CE
+CONFIG_CRYPTO_SHA256_ARM64
+CONFIG_CRYPTO_SHA2_ARM64_CE
+CONFIG_CRYPTO_SHA512_ARM64
+"
+for s in $AES_SYMS; do
+  if grep -qE "^# ${s} is not set$" "$KCFG"; then
+    sed -i "s|^# ${s} is not set$|${s}=y|" "$KCFG"
+  elif grep -qE "^${s}=" "$KCFG"; then
+    sed -i "s|^${s}=.*|${s}=y|" "$KCFG"
+  else
+    echo "${s}=y" >> "$KCFG"
+  fi
+done
+# 关键项自检：漏写则构建出来的固件等于没加速，直接失败而不是静默出包
+for s in CONFIG_CRYPTO_AES_ARM64_CE CONFIG_CRYPTO_AES_ARM64_CE_BLK \
+         CONFIG_CRYPTO_AES_ARM64_BS CONFIG_CRYPTO_GHASH_ARM64_CE; do
+  grep -qE "^${s}=y$" "$KCFG" || { echo "::error::内核配置未写入 ${s}"; exit 1; }
+done
+echo "已写入 $KCFG："
+grep -E '^CONFIG_CRYPTO_(AES_ARM64|GHASH_ARM64_CE|SHA[0-9]*_ARM64)' "$KCFG"
+endg
+
+# ---------------------------------------------------------------
 # 2) feeds
 #    - 标准 feeds 全部沿用官方地址，云端直连即可
 #    - ONU 插件用 naoki66/OpenWrt_ONU_CONFIG 取代 pbs05/openwrt-pon-userspace：

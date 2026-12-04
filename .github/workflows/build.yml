@@ -141,4 +141,4 @@ jobs:
           gh release create "$TAG" dist/* \
             --repo "$GITHUB_REPOSITORY" \
             --title "XG-040G-MF / MD 定制版 $(date +%Y%m%d-%H%M)" \
-            --notes "机型：xg-040g-mf（AN7583）/ xg-040g-md（AN7581）；按用户要求不集成 PassWall、上网时间控制（accesscontrol）、微信推送（wechatpush）、ddnsto 远程访问；代理：OpenClash（Mihomo 核心）；QModem + 短信转发器 + ONU/NPU 插件 + 调优（BBR/RPS）+ htop。" || true
+            --notes "机型：xg-040g-mf（AN7583）/ xg-040g-md（AN7581）；按用户要求不集成 PassWall、上网时间控制（accesscontrol）、微信推送（wechatpush）、ddnsto 远程访问；代理：OpenClash（Mihomo 核心）；CPU AES 硬件加速（ARMv8 CE）+ EIP93 加密引擎 + cryptodev；QModem + 短信转发器 + ONU/NPU 插件 + 调优（BBR/RPS）+ htop。" || true

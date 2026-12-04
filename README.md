@@ -31,9 +31,9 @@
 
 ## 全版本内置
 
-- **ddnsto 远程访问**（中文界面，微信扫码绑定，免公网 IP；uci-defaults 首次开机自动安装）
-- 常用插件全家桶：WOL 网络唤醒 / SmartDNS / 硬盘休眠 / UPnP / NLBW 流量统计 / SQM 智能队列 / 访问控制 / 微信推送（全中文）
-- EIP93 硬件加密引擎 + cryptodev、CPU 超频（devmem 路径）、airoha NPU 界面
+- **远程访问**：不集成 ddnsto（按用户要求移除，请用 WireGuard/Tailscale 等自建方案）
+- 常用插件全家桶：WOL 网络唤醒 / SmartDNS / 硬盘休眠 / UPnP / NLBW 流量统计 / SQM 智能队列（全中文）
+- EIP93 硬件加密引擎 + cryptodev、**CPU AES 硬件加速（ARMv8 Crypto Extensions / NEON 位切片）**、CPU 超频（devmem 路径）、airoha NPU 界面
 - 概览页 CPU 频率 / 温度 / 编译时间全部正常显示（autocore + 直读内核节点）
 - 中文界面（luci-i18n-zh-cn）、Argon 主题、kmod-tcp-bbr、TCP/RPS 调优
 - 个人版另有：QModem 全功能 v3.2.0（短信转发 / TTL 修整 / QFirehose）、USB 4G/5G 驱动栈（QMI/PPP/MT7xx）、FileBrowser、SMB 开箱即用、CPU 频率调节界面

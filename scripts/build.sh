@@ -38,6 +38,31 @@ if [ "$RC" -ne 0 ]; then
 fi
 endg
 
+# ---------------------------------------------------------------
+# 校验：CPU AES 加速是否真的编进了内核
+#   prepare.sh 只改了 target 的 config-6.18，若上游内核 Kconfig 里符号
+#   改名/合并，kconfig 会静默丢弃，固件就等于没加速。这里读真实生成的
+#   内核 .config 复核；缺失只告警不阻塞出包，但会把结果打进日志，
+#   刷机后可据此核对 /proc/crypto。
+# ---------------------------------------------------------------
+group "校验内核 AES 加速"
+KCFG_BUILT="$(find "$SRC/build_dir" -maxdepth 4 -type f -path '*linux-airoha*/linux-*/.config' 2>/dev/null | head -1)"
+if [ -n "$KCFG_BUILT" ]; then
+  echo "内核配置: ${KCFG_BUILT#$SRC/}"
+  if grep -qE '^CONFIG_CRYPTO_AES_ARM64_CE_BLK=y$' "$KCFG_BUILT"; then
+    echo "AES 硬件加速: 已编入（ARMv8 Crypto Extensions）"
+  elif grep -qE '^CONFIG_CRYPTO_AES_ARM64_BS=y$' "$KCFG_BUILT"; then
+    echo "::warning::仅 NEON 位切片生效（无 CE），仍快于通用 C 实现"
+  else
+    echo "::warning::内核配置里没有 AES 加速项，本次固件未加速"
+  fi
+  grep -E '^CONFIG_CRYPTO_(AES_ARM64|GHASH_ARM64_CE)' "$KCFG_BUILT" || true
+  grep -qE '^CONFIG_CRYPTO_DEV_EIP93=' "$KCFG_BUILT" && echo "EIP93 独立加密引擎: 已启用"
+else
+  echo "::warning::未定位到内核 .config，跳过校验"
+fi
+endg
+
 group "收集产物并按规则重命名"
 OUT="$REPO/output/$MODEL"
 mkdir -p "$OUT"
