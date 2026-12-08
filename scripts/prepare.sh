@@ -906,7 +906,6 @@ for p in luci-app-onu luci-app-pon-status airoha-ponctl airoha-pond airoha-pon-d
          autocore kmod-crypto-hw-eip93 kmod-cryptodev openssl-util \
          libopenssl-devcrypto kmod-tcp-bbr \
          smartdns luci-app-smartdns luci-i18n-smartdns-zh-cn \
-         luci-app-hd-idle luci-i18n-hd-idle-zh-cn \
          luci-app-upnp luci-i18n-upnp-zh-cn \
          sqm-scripts luci-app-sqm luci-i18n-sqm-zh-cn \
          luci-compat \
@@ -944,9 +943,9 @@ if grep -Eq '^CONFIG_PACKAGE_(tailscale|luci-app-tailscale)=y$' .config; then
 fi
 # 反向校验：网络唤醒（wol）、网络带宽监视器（nlbwmon）、
 # AdGuard Home 均按用户要求不集成，若被依赖残留连带选中则立即失败
-if grep -Eq '^CONFIG_PACKAGE_(luci-app-wol|luci-app-nlbwmon|adguardhome|luci-app-adguardhome)=y$' .config; then
-  echo "::error::wol/nlbwmon/adguardhome 不应被选中（用户要求不集成）"
-  grep -E '^CONFIG_PACKAGE_.*(wol|nlbwmon|adguardhome)' .config || true
+if grep -Eq '^CONFIG_PACKAGE_(luci-app-wol|luci-app-nlbwmon|adguardhome|luci-app-adguardhome|luci-app-hd-idle)=y$' .config; then
+  echo "::error::wol/nlbwmon/adguardhome/hd-idle 不应被选中（用户要求不集成）"
+  grep -E '^CONFIG_PACKAGE_.*(wol|nlbwmon|adguardhome|hd-idle)' .config || true
   exit 1
 fi
 # 语言开关是 HIDDEN 中文包能否被选中的前提，必须存在
