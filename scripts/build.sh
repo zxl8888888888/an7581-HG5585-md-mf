@@ -39,31 +39,39 @@ fi
 endg
 
 # ---------------------------------------------------------------
-# 校验：CPU AES 加速是否真的编进了内核
-#   prepare.sh 只改了 target 的 config-6.18，若上游内核 Kconfig 里符号
-#   改名/合并，kconfig 会静默丢弃，固件就等于没加速。这里读真实生成的
-#   内核 .config 复核；缺失只告警不阻塞出包，但会把结果打进日志，
-#   刷机后可据此核对 /proc/crypto。
+# 读取真实生成的内核 .config，防止 Kconfig 静默丢弃加速配置后照常出包。
 # ---------------------------------------------------------------
 group "校验内核 AES 加速"
-if [ "$MODEL" != "xg-040g-mf" ]; then
-  echo "跳过：$MODEL 按需求未启用 AES 加速（仅 XG-040G-MF 加）"
-else
-  KCFG_BUILT="$(find "$SRC/build_dir" -maxdepth 4 -type f -path '*linux-airoha*/linux-*/.config' 2>/dev/null | head -1)"
-  if [ -n "$KCFG_BUILT" ]; then
-    echo "内核配置: ${KCFG_BUILT#$SRC/}"
-    if grep -qE '^CONFIG_CRYPTO_AES_ARM64_CE_BLK=y$' "$KCFG_BUILT"; then
-      echo "AES 硬件加速: 已编入（ARMv8 Crypto Extensions）"
-    elif grep -qE '^CONFIG_CRYPTO_AES_ARM64_BS=y$' "$KCFG_BUILT"; then
-      echo "::warning::仅 NEON 位切片生效（无 CE），仍快于通用 C 实现"
-    else
-      echo "::warning::内核配置里没有 AES 加速项，本次固件未加速"
-    fi
-    grep -E '^CONFIG_CRYPTO_(AES_ARM64|GHASH_ARM64_CE)' "$KCFG_BUILT" || true
-    grep -qE '^CONFIG_CRYPTO_DEV_EIP93=' "$KCFG_BUILT" && echo "EIP93 独立加密引擎: 已启用"
-  else
-    echo "::warning::未定位到内核 .config，跳过校验"
+KCFG_BUILT="$(find "$SRC/build_dir" -maxdepth 4 -type f -path '*linux-airoha*/linux-*/.config' 2>/dev/null | head -1)"
+if [ -z "$KCFG_BUILT" ]; then
+  echo "::error::未定位到内核 .config，无法验证 AES 配置"
+  exit 1
+fi
+echo "内核配置: ${KCFG_BUILT#$SRC/}"
+if [ "$MODEL" = "xg-040g-mf" ]; then
+  grep -qE '^CONFIG_CRYPTO_AES_ARM64_CE_BLK=y$' "$KCFG_BUILT" || {
+    echo "::error::MF 缺少 ARMv8 AES 硬件加速（CONFIG_CRYPTO_AES_ARM64_CE_BLK=y）"
+    exit 1;
+  }
+  echo "AES 硬件加速: 已编入（ARMv8 Crypto Extensions）"
+elif [ "$MODEL" = "xg-040g-md" ]; then
+  for s in CONFIG_CRYPTO_AES CONFIG_CRYPTO_AEAD; do
+    grep -qE "^${s}=y$" "$KCFG_BUILT" || {
+      echo "::error::MD 缺少 AES/AEAD 软件加速（${s}=y）"
+      exit 1;
+    }
+  done
+  if grep -qE '^CONFIG_CRYPTO_(AES_ARM64|GHASH_ARM64_CE)(_[A-Z0-9_]+)?=y$' "$KCFG_BUILT"; then
+    echo "::error::MD 检测到 ARMv8 AES 硬件加速配置，与软件加速要求不符"
+    exit 1
   fi
+  echo "AES 软件加速: 已编入（AES/AEAD 软件实现，ARMv8 AES 指令加速关闭）"
+fi
+grep -E '^CONFIG_CRYPTO_(AES|AEAD|AES_ARM64|GHASH_ARM64_CE)' "$KCFG_BUILT" || true
+if grep -qE '^CONFIG_CRYPTO_DEV_EIP93=[ym]$' "$KCFG_BUILT"; then
+  echo "EIP93 独立加密引擎: 已启用"
+else
+  echo "::warning::EIP93 独立加密引擎未启用"
 fi
 endg
 
