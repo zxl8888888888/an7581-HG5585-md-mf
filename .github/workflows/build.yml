@@ -11,7 +11,6 @@ on:
 
 permissions:
   contents: write
-  actions: write          # 清理旧 ccache 缓存所需
 
 # 同一分支的新构建排队等待，不取消已在跑的长时间编译
 concurrency:
@@ -40,25 +39,6 @@ jobs:
     steps:
       - name: 检出本仓库（配置与脚本）
         uses: actions/checkout@v4
-
-      # 海外 runner 访问国内 koolcenter 偶发超时（2026-12-09 构建因此中断）。
-      # 运行时加固：换 HTTPS 的 fw20 CDN 节点 + curl 重试 5 次，消除偶发失败。
-      - name: 加固 ddnsto 下载（HTTPS + 重试）
-        run: |
-          python3 - <<'PY'
-          p = "scripts/prepare.sh"
-          s = open(p, encoding="utf-8").read()
-          old_base = 'DDNSTO_BASE="http://fw.koolcenter.com/binary/ddnsto/openwrt"'
-          new_base = 'DDNSTO_BASE="https://fw20.koolcenter.com/binary/ddnsto/openwrt"'
-          old_curl = 'curl -fsSLk "$DDNSTO_BASE/$f" -o "$SRC/files/root/$fn"'
-          new_curl = 'curl -fsSLk --retry 5 --retry-delay 3 --connect-timeout 20 --max-time 180 "$DDNSTO_BASE/$f" -o "$SRC/files/root/$fn"'
-          if old_base not in s or old_curl not in s:
-            raise SystemExit("::error::ddnsto 加固补丁未匹配，prepare.sh 结构已变")
-          s = s.replace(old_base, new_base).replace(old_curl, new_curl)
-          open(p, "w", encoding="utf-8").write(s)
-          print("ddnsto 下载已加固：fw20 HTTPS + 5 次重试")
-          PY
-          grep -n 'DDNSTO_BASE' scripts/prepare.sh | head -3
 
       - name: 释放磁盘空间
         run: |
@@ -97,21 +77,19 @@ jobs:
           restore-keys: |
             dl-
 
-      # 缓存改造：restore/save 分离 + 每次唯一 key，前缀回退命中上一次构建，
-      # 三个 workflow 共用 ccache- 前缀以命中公共编译产物
       - name: 恢复编译缓存（ccache）
-        uses: actions/cache/restore@v4
+        uses: actions/cache@v4
         with:
           path: cache/ccache
-          key: ccache-${{ github.run_id }}-${{ github.run_attempt }}
+          key: ccache-${{ matrix.model }}-${{ hashFiles('config/**', 'scripts/**') }}
           restore-keys: |
-            ccache-
+            ccache-${{ matrix.model }}-
 
       - name: 限制 ccache 体积
         run: |
           export CCACHE_DIR="$PWD/cache/ccache"
           mkdir -p "$CCACHE_DIR"
-          ccache -M 5G >/dev/null 2>&1 || true
+          ccache -M 2G >/dev/null 2>&1 || true
           ccache -s 2>/dev/null | head -10 || true
 
       - name: 准备源码 / feeds / 定制 / 配置
@@ -119,14 +97,6 @@ jobs:
 
       - name: 下载并编译
         run: bash scripts/build.sh "${{ matrix.model }}" "${{ matrix.profile }}" "${{ matrix.subtarget }}"
-
-      # 只让一个机型保存，避免 5 份重复缓存撑爆 10GB 限额；公共产物由它攒齐
-      - name: 保存 ccache
-        if: success()
-        uses: actions/cache/save@v4
-        with:
-          path: cache/ccache
-          key: ccache-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: 上传固件
         uses: actions/upload-artifact@v4
@@ -144,24 +114,6 @@ jobs:
           path: build-${{ matrix.model }}.log
           if-no-files-found: ignore
           retention-days: 30
-
-  # 旧缓存清理：只保留最近 1 份 ccache（5G），加 dl 后仍在 10GB 上限内
-  cache-cleanup:
-    name: 清理过期 ccache 缓存
-    needs: build
-    if: always()
-    runs-on: ubuntu-24.04
-    steps:
-      - name: 删除旧缓存（保留最近 1 份）
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          gh api repos/$GITHUB_REPOSITORY/actions/caches --paginate \
-            --jq '.actions_caches[] | select(.key | startswith("ccache-")) | [.id, .created_at] | @tsv' \
-            | sort -k2 | head -n -1 | cut -f1 \
-            | while read -r id; do
-                [ -n "$id" ] && gh api -X DELETE "repos/$GITHUB_REPOSITORY/actions/caches/$id" >/dev/null 2>&1 || true
-              done
 
   publish:
     name: 汇总发布到 Release
@@ -188,4 +140,4 @@ jobs:
           gh release create "$TAG" dist/* \
             --repo "$GITHUB_REPOSITORY" \
             --title "XG-040G-MF / MD 定制版 $(date +%Y%m%d-%H%M)" \
-            --notes "机型：xg-040g-mf（AN7583）/ xg-040g-md（AN7581）；按用户要求不集成 PassWall、上网时间控制（accesscontrol）、微信推送（wechatpush）、ddnsto 远程访问、网络唤醒（WOL）、网络带宽监视器（nlbwmon）、AdGuard Home、硬盘休眠（hd-idle）；代理：OpenClash（Mihomo 核心）；XG-040G-MF：CPU AES 硬件加速（ARMv8 CE）；XG-040G-MD：AES/AEAD 软件加速（ARMv8 AES 指令加速关闭）；两者均含 EIP93 加密引擎 + cryptodev；QModem + 短信转发器 + ONU/NPU 插件 + 调优（BBR/RPS）+ htop。" || true
+            --notes "机型：xg-040g-mf（AN7583）/ xg-040g-md（AN7581）；按用户要求不集成 PassWall、上网时间控制（accesscontrol）、微信推送（wechatpush）、ddnsto 远程访问、网络唤醒（WOL）、网络带宽监视器（nlbwmon）、AdGuard Home、硬盘休眠（hd-idle）；代理：OpenClash（Mihomo 核心）；XG-040G-MF：CPU AES 硬件加速（ARMv8 CE）；XG-040G-MD：AES/AEAD 软件加速（ARMv8 AES 指令加速关闭）；两者均含 EIP93 加密引擎 + cryptodev；MD/MF 不编入 MT7916 WiFi / WED / NPU 加速；QModem + 短信转发器 + USB 打印机共享 + ONU/NPU 插件 + 调优（BBR/RPS）+ htop。" || true

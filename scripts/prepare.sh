@@ -791,6 +791,15 @@ grep -q 'bool "Use ccache"$' config/Config-devel.in || {
 } > .config
 
 
+if [[ "$MODEL" == "hg5585f-ct" || "$MODEL" == "hg5585f-cu" ]]; then
+  cat >> .config <<'MT7916'
+CONFIG_PACKAGE_kmod-mt7915e=y
+CONFIG_PACKAGE_kmod-mt7916-firmware=y
+CONFIG_PACKAGE_airoha-en7581-mt7916-npu-firmware=y
+CONFIG_PACKAGE_wpad-openssl=y
+MT7916
+fi
+
 # QFirehose was explicitly requested for HG5585F CT; keep it model-scoped
 # so the XG-040G-MD image does not gain an unnecessary flashing utility.
 if [[ "$MODEL" == "hg5585f-ct" ]]; then
@@ -937,6 +946,13 @@ if grep -Eq '^CONFIG_PACKAGE_(tailscale|luci-app-tailscale)=y$' .config; then
   echo "::error::tailscale 不应被选中（用户要求不集成远程访问类插件）"
   grep -E '^CONFIG_PACKAGE_.*tailscale' .config || true
   exit 1
+fi
+if [[ "$MODEL" == "xg-040g-md" || "$MODEL" == "xg-040g-mf" ]]; then
+  if grep -Eq '^CONFIG_PACKAGE_(kmod-mt7915e|kmod-mt7916-firmware|airoha-en7581-mt7916-npu-firmware|wpad-openssl)=y$' .config; then
+    echo "::error::MD/MF 不应编入 MT7916 WiFi / WED / NPU 加速包"
+    grep -E '^CONFIG_PACKAGE_.*(mt7915e|mt7916|wpad-openssl)' .config || true
+    exit 1
+  fi
 fi
 # 反向校验：网络唤醒（wol）、网络带宽监视器（nlbwmon）、
 # AdGuard Home 均按用户要求不集成，若被依赖残留连带选中则立即失败
