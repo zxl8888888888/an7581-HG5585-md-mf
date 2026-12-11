@@ -18,7 +18,7 @@ case "$SUBTARGET" in
   *) echo "::error::不支持的 Airoha 子目标: ${SUBTARGET}"; exit 1 ;;
 esac
 case "$MODEL:$SUBTARGET" in
-  hg5585f-ct:an7581|hg5585f-cu:an7581|xg-040g-md:an7581|xg-040g-mf:an7583|h3c_hm2004-du:an7581) ;;
+  hg5585f-ct:an7581|hg5585f-cu:an7581|xg-040g-md:an7581|xg-040g-mf:an7583|hg5382a:an7581|h3c_hm2004-du:an7581) ;;
   *) echo "::error::机型与 Airoha 子目标不匹配: ${MODEL} / ${SUBTARGET}"; exit 1 ;;
 esac
 
@@ -30,8 +30,9 @@ endg(){ echo "::endgroup::"; }
 # ---------------------------------------------------------------
 # 2026-12-10：切到 qwe-qaq/ponwrt。该 fork 在 pbs05 基线上加入 AN7581 + MT7916
 # 的 WED/NPU 硬件加速（内核 990-02 补丁、mt76 130~141、DTS 与 NPU 固件）。
+# R09 继续沿用该 pbs05 派生源码，已包含烽火 HG5382A 的 profile、DTS 与升级支持。
 # HG5585F 板载 MT7916D，seed.config 需打开 WiFi 包才能真正启用加速。
-group "克隆 qwe-qaq/ponwrt（含 MT7916 WED/NPU 硬件加速）"
+group "克隆 qwe-qaq/ponwrt（pbs05 派生，含 MT7916 WED/NPU 与 HG5382A）"
 git clone --depth 1 https://github.com/qwe-qaq/ponwrt.git "$SRC"
 cd "$SRC"
 
@@ -143,7 +144,7 @@ endg
 # 2.4) OAF：把应用端源码和独立特征库复制进构建树
 #   - package/OpenAppFilter：appfilter / luci-app-oaf / kmod-oaf
 #   - package/oaf-feature：独立 feature.bin（不塞进 appfilter 包）
-#   两个机型（MD/an7581、MF/an7583）共用，内核模块按各自 target 重新编译
+#   三个机型（HG5382A/an7581、MD/an7581、MF/an7583）共用，内核模块按各自 target 重新编译
 # ---------------------------------------------------------------
 group "集成 OAF 源码与独立特征库"
 # PonWrt/onu feed 自带旧版 appfilter（6.x/v2.0），会与本地 7.0.3 冲突；
@@ -926,12 +927,13 @@ sed -i \
   -e 's|^  SUPPORTED_DEVICES += nokia,xg-040g-md-ubi-usb-sfp$|&\n  SUPPORTED_DEVICES += nokia,xg-040g-md-ubi|' \
   -e 's|^  SUPPORTED_DEVICES += nokia,xg-040g-md-ubi$|&\n  SUPPORTED_DEVICES += nokia,xg-040g-md-ubi-usb-sfp|' \
   -e 's|^  DEVICE_DTS := an7581-h3c-hm2004-du$|&\n  SUPPORTED_DEVICES += h3c,hm2004-du|' \
+  -e 's|^  DEVICE_DTS := an7581-fiberhome-hg5382a$|&\n  SUPPORTED_DEVICES += fiberhome,hg5382a|' \
   "$MK1"
 sed -i \
   -e 's|^  DEVICE_DTS := an7583-nokia_xg-040g-mf-ubi$|&\n  SUPPORTED_DEVICES += nokia,xg-040g-mf-ubi|' \
   -e 's|^  DEVICE_DTS := an7583-nokia_xg-040g-mf$|&\n  SUPPORTED_DEVICES += nokia,xg-040g-mf|' \
   "$MK2"
-for dev in fiberhome,hg5585f-ct fiberhome,hg5585f-ct-usb-sfp \
+for dev in fiberhome,hg5382a fiberhome,hg5585f-ct fiberhome,hg5585f-ct-usb-sfp \
            fiberhome,hg5585f-cu fiberhome,hg5585f-cu-usb-sfp \
            nokia,xg-040g-md-ubi nokia,xg-040g-md-ubi-usb-sfp \
            h3c,hm2004-du; do
@@ -944,7 +946,7 @@ for dev in nokia,xg-040g-mf nokia,xg-040g-mf-ubi; do
     echo "::error::AN7583 supported_devices 补全失败: ${dev}"; exit 1
   }
 done
-echo "supported_devices 补全完成（AN7581 +7 / AN7583 +2）"
+echo "supported_devices 补全完成（AN7581 +8 / AN7583 +2）"
 endg
 
 # 严格校验：用户要求的包必须全部入选
