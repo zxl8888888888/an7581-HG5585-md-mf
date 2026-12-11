@@ -54,18 +54,18 @@ if [ "$MODEL" = "xg-040g-mf" ]; then
     exit 1;
   }
   echo "AES 硬件加速: 已编入（ARMv8 Crypto Extensions）"
-elif [ "$MODEL" = "xg-040g-md" ]; then
+elif [ "$MODEL" = "xg-040g-md" ] || [ "$MODEL" = "hg5382a" ]; then
   for s in CONFIG_CRYPTO_AES CONFIG_CRYPTO_AEAD; do
     grep -qE "^${s}=y$" "$KCFG_BUILT" || {
-      echo "::error::MD 缺少 AES/AEAD 软件加速（${s}=y）"
+      echo "::error::HG5382A / MD 缺少 AES/AEAD 软件加速（${s}=y）"
       exit 1;
     }
   done
   if grep -qE '^CONFIG_CRYPTO_(AES_ARM64|GHASH_ARM64_CE)(_[A-Z0-9_]+)?=y$' "$KCFG_BUILT"; then
-    echo "::error::MD 检测到 ARMv8 AES 硬件加速配置，与软件加速要求不符"
+    echo "::error::HG5382A / MD 检测到 ARMv8 AES 硬件加速配置，与软件加速要求不符"
     exit 1
   fi
-  echo "AES 软件加速: 已编入（AES/AEAD 软件实现，ARMv8 AES 指令加速关闭）"
+  echo "HG5382A / MD AES 软件加速: 已编入（AES/AEAD 软件实现，ARMv8 AES 指令加速关闭）"
 fi
 grep -E '^CONFIG_CRYPTO_(AES|AEAD|AES_ARM64|GHASH_ARM64_CE)' "$KCFG_BUILT" || true
 if grep -qE '^CONFIG_CRYPTO_DEV_EIP93=[ym]$' "$KCFG_BUILT"; then

@@ -68,8 +68,8 @@ fi
 endg
 
 # ---------------------------------------------------------------
-# 1.5) AES：MF 使用 ARMv8 CPU 指令加速，MD 使用软件 AES/AEAD。
-#   两者均保留 EIP93 独立加密引擎（由 seed.config 的 kmod 自动选中）。
+# 1.5) AES：MF 使用 ARMv8 CPU 指令加速，HG5382A / MD 使用软件 AES/AEAD。
+#   三者均保留 EIP93 独立加密引擎（由 seed.config 的 kmod 自动选中）。
 # ---------------------------------------------------------------
 group "配置 AES 加速"
 KCFG="target/linux/airoha/${SUBTARGET}/config-6.18"
@@ -97,7 +97,7 @@ if [ "$MODEL" = "xg-040g-mf" ]; then
     grep -qE "^${s}=y$" "$KCFG" || { echo "::error::内核配置未写入 ${s}"; exit 1; }
   done
   echo "MF：ARMv8 AES 硬件加速已启用"
-elif [ "$MODEL" = "xg-040g-md" ]; then
+elif [ "$MODEL" = "xg-040g-md" ] || [ "$MODEL" = "hg5382a" ]; then
   for s in CONFIG_CRYPTO_AES CONFIG_CRYPTO_AEAD CONFIG_CRYPTO_AEAD2 \
            CONFIG_CRYPTO_CTR CONFIG_CRYPTO_CCM CONFIG_CRYPTO_GCM \
            CONFIG_CRYPTO_GHASH; do
@@ -108,9 +108,9 @@ elif [ "$MODEL" = "xg-040g-md" ]; then
            CONFIG_CRYPTO_AES_ARM64_CE_CCM CONFIG_CRYPTO_AES_ARM64_NEON_BLK \
            CONFIG_CRYPTO_GHASH_ARM64_CE; do
     set_kconfig "$s" "# ${s} is not set"
-    grep -qE "^# ${s} is not set$" "$KCFG" || { echo "::error::MD 软件 AES 配置未写入 ${s}"; exit 1; }
+    grep -qE "^# ${s} is not set$" "$KCFG" || { echo "::error::HG5382A / MD 软件 AES 配置未写入 ${s}"; exit 1; }
   done
-  echo "MD：AES/AEAD 软件加速已启用，ARMv8 AES 指令加速已关闭"
+  echo "HG5382A / MD：AES/AEAD 软件加速已启用，ARMv8 AES 指令加速已关闭"
 fi
 grep -E '^CONFIG_CRYPTO_(AES|AEAD|GCM|GHASH|CTR|CCM)' "$KCFG"
 endg
