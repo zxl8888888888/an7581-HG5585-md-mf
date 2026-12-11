@@ -295,6 +295,11 @@ mkdir -p "$OVL/usr/share/rpcd/acl.d"
 install -m 0644 "$REPO/config/overlay/usr/share/rpcd/acl.d/pon-status.json" \
                 "$OVL/usr/share/rpcd/acl.d/pon-status.json"
 
+# 覆盖上游分类，把打印机服务器放到“服务”菜单。
+mkdir -p "$OVL/usr/share/luci/menu.d"
+install -m 0644 "$REPO/config/overlay/usr/share/luci/menu.d/luci-app-p910nd.json" \
+                "$OVL/usr/share/luci/menu.d/luci-app-p910nd.json"
+
 BUILD_TIME="$(TZ='Asia/Shanghai' date '+%Y-%m-%d %H:%M')"
 cat > "$OVL/www/luci-static/resources/view/status/include/10_system.js" <<'JSEOF'
 'use strict';

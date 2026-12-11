@@ -78,12 +78,12 @@ jobs:
             dl-
 
       - name: 恢复编译缓存（ccache）
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: cache/ccache
-          key: ccache-${{ matrix.model }}-${{ hashFiles('config/**', 'scripts/**') }}
+          key: ccache-firmware-${{ matrix.model }}-${{ github.run_id }}-${{ github.run_attempt }}
           restore-keys: |
-            ccache-${{ matrix.model }}-
+            ccache-firmware-${{ matrix.model }}-
 
       - name: 限制 ccache 体积
         run: |
@@ -97,6 +97,13 @@ jobs:
 
       - name: 下载并编译
         run: bash scripts/build.sh "${{ matrix.model }}" "${{ matrix.profile }}" "${{ matrix.subtarget }}"
+
+      - name: 保存 ccache
+        if: success()
+        uses: actions/cache/save@v4
+        with:
+          path: cache/ccache
+          key: ccache-firmware-${{ matrix.model }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: 上传固件
         uses: actions/upload-artifact@v4
@@ -114,6 +121,23 @@ jobs:
           path: build-${{ matrix.model }}.log
           if-no-files-found: ignore
           retention-days: 30
+
+  cache-cleanup:
+    name: 清理旧 ccache（每机型保留最新）
+    needs: build
+    if: always()
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: 检出本仓库
+        uses: actions/checkout@v4
+
+      - name: 清理旧编译缓存
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: bash scripts/cleanup-ccache.sh
 
   publish:
     name: 汇总发布到 Release
@@ -140,4 +164,4 @@ jobs:
           gh release create "$TAG" dist/* \
             --repo "$GITHUB_REPOSITORY" \
             --title "XG-040G-MF / MD 定制版 $(date +%Y%m%d-%H%M)" \
-            --notes "机型：xg-040g-mf（AN7583）/ xg-040g-md（AN7581）；按用户要求不集成 PassWall、上网时间控制（accesscontrol）、微信推送（wechatpush）、ddnsto 远程访问、网络唤醒（WOL）、网络带宽监视器（nlbwmon）、AdGuard Home、硬盘休眠（hd-idle）；代理：OpenClash（Mihomo 核心）；XG-040G-MF：CPU AES 硬件加速（ARMv8 CE）；XG-040G-MD：AES/AEAD 软件加速（ARMv8 AES 指令加速关闭）；两者均含 EIP93 加密引擎 + cryptodev；MD/MF 不编入 MT7916 WiFi / WED / NPU 加速；QModem + 短信转发器 + USB 打印机共享 + ONU/NPU 插件 + 调优（BBR/RPS）+ htop。" || true
+            --notes "机型：xg-040g-mf（AN7583）/ xg-040g-md（AN7581）；按用户要求不集成 PassWall、上网时间控制（accesscontrol）、微信推送（wechatpush）、ddnsto 远程访问、网络唤醒（WOL）、网络带宽监视器（nlbwmon）、AdGuard Home、硬盘休眠（hd-idle）；代理：OpenClash（Mihomo 核心）；XG-040G-MF：CPU AES 硬件加速（ARMv8 CE）；XG-040G-MD：AES/AEAD 软件加速（ARMv8 AES 指令加速关闭）；两者均含 EIP93 加密引擎 + cryptodev；MD/MF 不编入 MT7916 WiFi / WED / NPU 加速；QModem + 短信转发器 + USB 打印机共享（服务菜单）+ ONU/NPU 插件 + 调优（BBR/RPS）+ htop。" || true
