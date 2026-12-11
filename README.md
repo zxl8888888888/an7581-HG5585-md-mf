@@ -56,9 +56,28 @@
 - 通用升级：LuCI「系统 → 备份/升级」上传对应 `.itb`，保留配置升级
 - 刷机有变砖风险，请自备 TTL 恢复手段
 
+## OAF 家长控制（内置）
+
+自 2026-12-11 起，MD/MF 固件自动编入 OAF：
+
+- `package/OpenAppFilter/`：`appfilter`（用户态）、`luci-app-oaf`（界面）、`oaf`（内核模块）源码
+- `package/oaf-feature/`：独立特征库 `feature.bin`（887 应用，v4.0）
+- `config/seed.config`、`extra/seed-personal.config`、`extra/seed-pon.config` 已选中
+  `appfilter` / `kmod-oaf` / `luci-app-oaf` / `oaf-feature` 及依赖
+- `scripts/prepare.sh` 会把两个 package 目录复制进 PonWrt 构建树，并校验：
+  - 内核模块含 FORWARD 方向修复
+  - 用户态含 `import_feature` API
+  - `appfilter` 包不内嵌 `feature.bin`，不依赖 libcurl
+  - LuCI 含“导入特征库”标签
+  - 特征库 SHA256 必须匹配
+- 特征库与应用端仍是分开的：升级 `appfilter` 不会覆盖 `feature.bin`；特征库可在
+  LuCI「应用过滤 → 特征库 → 导入特征库」或 `ubus call fwx common` 单独导入校验。
+- HNAT/flow offload 默认关闭，避免硬件转发绕过 OAF；如改回 `disable_hnat=0`，
+  会出现用户列表无应用、应用记录为空。
+
 ## 构建
 
-- 推送到 `main`（`config/**`、`scripts/**` 变更）自动触发正式版五机型构建
+- 推送到 `main`（`config/**`、`scripts/**`、`package/**` 变更）自动触发正式版构建
 - 手动触发：Actions 页 `build-personal.yml`（个人版）、`build-pon.yml`（光猫专版）
 - 脚本结构：`scripts/prepare.sh`（正式版）、`extra/prepare-personal.sh`（个人版）、`extra/prepare-pon.sh`（光猫版）；包清单见 `config/seed.config`、`extra/seed-*.config`
 

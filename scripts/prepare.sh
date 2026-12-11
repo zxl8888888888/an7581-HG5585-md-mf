@@ -140,6 +140,47 @@ cat feeds.conf
 endg
 
 # ---------------------------------------------------------------
+# 2.4) OAF：把应用端源码和独立特征库复制进构建树
+#   - package/OpenAppFilter：appfilter / luci-app-oaf / kmod-oaf
+#   - package/oaf-feature：独立 feature.bin（不塞进 appfilter 包）
+#   两个机型（MD/an7581、MF/an7583）共用，内核模块按各自 target 重新编译
+# ---------------------------------------------------------------
+group "集成 OAF 源码与独立特征库"
+# PonWrt/onu feed 自带旧版 appfilter（6.x/v2.0），会与本地 7.0.3 冲突；
+# luci-app-oaf 若也来自 feed 同样移除，统一使用 package/OpenAppFilter。
+for name in appfilter luci-app-oaf; do
+  find "$SRC/package/feeds" -maxdepth 4 -name "$name" -prune -exec rm -rf {} + 2>/dev/null || true
+done
+if find "$SRC/package/feeds" -maxdepth 4 -name appfilter -print -quit | grep -q .; then
+  echo "::error::feed 中仍有旧 appfilter，未清理干净"; exit 1
+fi
+
+for p in OpenAppFilter oaf-feature; do
+  [ -d "$REPO/package/$p" ] || { echo "::error::仓库缺少 package/$p"; exit 1; }
+  rm -rf "$SRC/package/$p"
+  cp -a "$REPO/package/$p" "$SRC/package/$p"
+done
+
+[ -f "$SRC/package/OpenAppFilter/open-app-filter/src/fwx_client.c" ] || {
+  echo "::error::OAF 内核源码未复制完整"; exit 1; }
+grep -q 'fwx_is_lan_dev' "$SRC/package/OpenAppFilter/oaf/src/fwx_client.c" || {
+  echo "::error::OAF 内核模块缺少 FORWARD 方向修复"; exit 1; }
+grep -q 'fwx_api_import_feature' "$SRC/package/OpenAppFilter/open-app-filter/src/fwx_ubus.c" || {
+  echo "::error::OAF 缺少 feature.bin 导入 API"; exit 1; }
+if grep -q 'libcurl' "$SRC/package/OpenAppFilter/open-app-filter/Makefile"; then
+  echo "::error::appfilter 仍依赖 libcurl（应离线导入特征库）"; exit 1
+fi
+[ ! -e "$SRC/package/OpenAppFilter/open-app-filter/files/feature.bin" ] || {
+  echo "::error::appfilter 包不应内嵌 feature.bin"; exit 1; }
+grep -q 'data-tab="tab-import"' "$SRC/package/OpenAppFilter/luci-app-oaf/luasrc/view/oaf/feature.htm" || {
+  echo "::error::LuCI 缺少导入特征库标签"; exit 1; }
+FEATURE_SHA="$(sha256sum "$SRC/package/oaf-feature/files/feature.bin" | awk '{print $1}')"
+[ "$FEATURE_SHA" = "35510fdf74824200b57865299705ac37b18b0d0a5998704d3b938dc10f9bd865" ] || {
+  echo "::error::特征库 SHA256 不匹配: $FEATURE_SHA"; exit 1; }
+echo "OAF 源码已注入；特征库 887 应用，sha256=$FEATURE_SHA"
+endg
+
+# ---------------------------------------------------------------
 # 2.5a) 主题策略（2026-11-28 调整）：mac / Aurora 主题整体移除，
 #       默认主题 Argon（jerrykuku 官方 v3.1.4，immortalwrt/luci feed
 #       同步维护，OP 最火主题），唯一主题。
@@ -920,6 +961,7 @@ for p in luci-app-onu luci-app-pon-status airoha-ponctl airoha-pond airoha-pon-d
          luci-app-upnp luci-i18n-upnp-zh-cn \
          sqm-scripts luci-app-sqm luci-i18n-sqm-zh-cn \
          luci-compat \
+         appfilter kmod-oaf luci-app-oaf oaf-feature libuci-lua luci-lib-jsonc luci-lua-runtime \
          udpxy luci-app-udpxy luci-i18n-udpxy-zh-cn \
          jq bash ${EXTRA_REQUIRED_PKGS:-}; do
   if ! grep -q "^CONFIG_PACKAGE_${p}=y$" .config; then

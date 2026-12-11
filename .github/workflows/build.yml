@@ -7,6 +7,7 @@ on:
     paths:
       - 'config/**'
       - 'scripts/**'
+      - 'package/**'
   workflow_dispatch:
 
 permissions:
@@ -164,4 +165,4 @@ jobs:
           gh release create "$TAG" dist/* \
             --repo "$GITHUB_REPOSITORY" \
             --title "XG-040G-MF / MD 定制版 $(date +%Y%m%d-%H%M)" \
-            --notes "机型：xg-040g-mf（AN7583）/ xg-040g-md（AN7581）；按用户要求不集成 PassWall、上网时间控制（accesscontrol）、微信推送（wechatpush）、ddnsto 远程访问、网络唤醒（WOL）、网络带宽监视器（nlbwmon）、AdGuard Home、硬盘休眠（hd-idle）；代理：OpenClash（Mihomo 核心）；XG-040G-MF：CPU AES 硬件加速（ARMv8 CE）；XG-040G-MD：AES/AEAD 软件加速（ARMv8 AES 指令加速关闭）；两者均含 EIP93 加密引擎 + cryptodev；MD/MF 不编入 MT7916 WiFi / WED / NPU 加速；QModem + 短信转发器 + USB 打印机共享（服务菜单）+ ONU/NPU 插件 + 调优（BBR/RPS）+ htop。" || true
+            --notes "机型：xg-040g-mf（AN7583）/ xg-040g-md（AN7581）；内置 OAF 家长控制（appfilter + kmod-oaf + LuCI + 独立特征库 887 应用，Feature Library 页面可单独导入/校验 feature.bin）；按用户要求不集成 PassWall、上网时间控制（accesscontrol）、微信推送（wechatpush）、ddnsto 远程访问、网络唤醒（WOL）、网络带宽监视器（nlbwmon）、AdGuard Home、硬盘休眠（hd-idle）；代理：OpenClash（Mihomo 核心）；XG-040G-MF：CPU AES 硬件加速（ARMv8 CE）；XG-040G-MD：AES/AEAD 软件加速（ARMv8 AES 指令加速关闭）；两者均含 EIP93 加密引擎 + cryptodev；MD/MF 不编入 MT7916 WiFi / WED / NPU 加速；QModem + 短信转发器 + USB 打印机共享（服务菜单）+ ONU/NPU 插件 + 调优（BBR/RPS）+ htop。" || true
