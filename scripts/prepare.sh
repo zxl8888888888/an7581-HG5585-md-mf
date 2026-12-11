@@ -161,7 +161,7 @@ for p in OpenAppFilter oaf-feature; do
   cp -a "$REPO/package/$p" "$SRC/package/$p"
 done
 
-[ -f "$SRC/package/OpenAppFilter/open-app-filter/src/fwx_client.c" ] || {
+[ -f "$SRC/package/OpenAppFilter/oaf/src/fwx_client.c" ] || {
   echo "::error::OAF 内核源码未复制完整"; exit 1; }
 grep -q 'fwx_is_lan_dev' "$SRC/package/OpenAppFilter/oaf/src/fwx_client.c" || {
   echo "::error::OAF 内核模块缺少 FORWARD 方向修复"; exit 1; }
