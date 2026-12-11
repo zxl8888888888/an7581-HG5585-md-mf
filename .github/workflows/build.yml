@@ -3,11 +3,12 @@ name: 构建 HG5382A / XG-040G-MF / MD 固件
 on:
   push:
     branches: [main]
-    # 只有配置/脚本变更才重跑三机型；新增独立工作流不会打断正在进行的构建
+    # 配置、脚本、包或回归测试变更才重跑三机型
     paths:
       - 'config/**'
       - 'scripts/**'
       - 'package/**'
+      - 'tests/**'
   workflow_dispatch:
 
 permissions:
@@ -19,8 +20,19 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  test:
+    name: 回归测试
+    runs-on: ubuntu-24.04
+    steps:
+      - name: 检出本仓库
+        uses: actions/checkout@v4
+
+      - name: 运行回归测试
+        run: python3 -m unittest discover -s tests -v
+
   build:
     name: ${{ matrix.model }}
+    needs: test
     # 锁定 24.04：26.04 镜像移除 ecj/fastjar/intltool，依赖安装阶段会失败
     runs-on: ubuntu-24.04
     timeout-minutes: 360
@@ -168,4 +180,4 @@ jobs:
           gh release create "$TAG" dist/* \
             --repo "$GITHUB_REPOSITORY" \
             --title "HG5382A / XG-040G-MF / MD 定制版 $(date +%Y%m%d-%H%M)" \
-            --notes "机型：hg5382a（AN7581）/ xg-040g-mf（AN7583）/ xg-040g-md（AN7581）；内置 OAF 家长控制（appfilter + kmod-oaf + LuCI + 独立特征库 887 应用，Feature Library 页面可单独导入/校验 feature.bin）；按用户要求不集成 PassWall、上网时间控制（accesscontrol）、微信推送（wechatpush）、ddnsto 远程访问、网络唤醒（WOL）、网络带宽监视器（nlbwmon）、AdGuard Home、硬盘休眠（hd-idle）；代理：OpenClash（Mihomo 核心）；XG-040G-MF：CPU AES 硬件加速（ARMv8 CE）；XG-040G-MD：AES/AEAD 软件加速（ARMv8 AES 指令加速关闭）；三者均含 EIP93 加密引擎 + cryptodev；MD/MF 不编入 MT7916 WiFi / WED / NPU 加速；QModem + 短信转发器 + USB 打印机共享（服务菜单）+ ONU/NPU 插件 + 调优（BBR/RPS）+ htop。"
+            --notes "R10：修复 OAF 特征库导入失败，构建期强制校验主程序与 LuCI 均使用 fwx/common 接口，防止旧 appfilter 主程序混装。机型：hg5382a（AN7581）/ xg-040g-mf（AN7583）/ xg-040g-md（AN7581）；内置 OAF 家长控制（appfilter + kmod-oaf + LuCI + 独立特征库 887 应用，Feature Library 页面可单独导入/校验 feature.bin）；按用户要求不集成 PassWall、上网时间控制（accesscontrol）、微信推送（wechatpush）、ddnsto 远程访问、网络唤醒（WOL）、网络带宽监视器（nlbwmon）、AdGuard Home、硬盘休眠（hd-idle）；代理：OpenClash（Mihomo 核心）；XG-040G-MF：CPU AES 硬件加速（ARMv8 CE）；XG-040G-MD / HG5382A：AES/AEAD 软件加速（ARMv8 AES 指令加速关闭）；三者均含 EIP93 加密引擎 + cryptodev；MD/MF 不编入 MT7916 WiFi / WED / NPU 加速；QModem + 短信转发器 + USB 打印机共享（服务菜单）+ ONU/NPU 插件 + 调优（BBR/RPS）+ htop。"

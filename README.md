@@ -60,18 +60,20 @@
 
 ## OAF 家长控制（内置）
 
-自 2026-12-11 起，MD/MF 固件自动编入 OAF：
+自 R09 起，HG5382A / MD / MF 固件自动编入 OAF；R10 增加主程序与 LuCI 的接口配对检查，防止旧 `appfilter` 主程序与新版 `fwx/common` 界面混装导致特征库导入失败：
 
 - `package/OpenAppFilter/`：`appfilter`（用户态）、`luci-app-oaf`（界面）、`oaf`（内核模块）源码
 - `package/oaf-feature/`：独立特征库 `feature.bin`（887 应用，v4.0）
 - `config/seed.config`、`extra/seed-personal.config`、`extra/seed-pon.config` 已选中
   `appfilter` / `kmod-oaf` / `luci-app-oaf` / `oaf-feature` 及依赖
-- `scripts/prepare.sh` 会把两个 package 目录复制进 PonWrt 构建树，并校验：
+- `scripts/prepare.sh` 会把两个 package 目录复制进 PonWrt 构建树，并调用 `scripts/check-oaf-interface.py` 校验：
   - 内核模块含 FORWARD 方向修复
-  - 用户态含 `import_feature` API
+  - 用户态含 `import_feature` API，并注册 `fwx/common`
+  - LuCI 调用 `fwx/common`，不得再调用旧 `appfilter` 对象
   - `appfilter` 包不内嵌 `feature.bin`，不依赖 libcurl
   - LuCI 含“导入特征库”标签
   - 特征库 SHA256 必须匹配
+- `tests/` 回归测试在 GitHub Actions 三机型编译前运行，接口不匹配时会直接阻断构建
 - 特征库与应用端仍是分开的：升级 `appfilter` 不会覆盖 `feature.bin`；特征库可在
   LuCI「应用过滤 → 特征库 → 导入特征库」或 `ubus call fwx common` 单独导入校验。
 - HNAT/flow offload 默认关闭，避免硬件转发绕过 OAF；如改回 `disable_hnat=0`，

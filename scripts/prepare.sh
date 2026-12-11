@@ -166,8 +166,9 @@ done
   echo "::error::OAF 内核源码未复制完整"; exit 1; }
 grep -q 'fwx_is_lan_dev' "$SRC/package/OpenAppFilter/oaf/src/fwx_client.c" || {
   echo "::error::OAF 内核模块缺少 FORWARD 方向修复"; exit 1; }
-grep -q 'fwx_api_import_feature' "$SRC/package/OpenAppFilter/open-app-filter/src/fwx_ubus.c" || {
-  echo "::error::OAF 缺少 feature.bin 导入 API"; exit 1; }
+python3 "$REPO/scripts/check-oaf-interface.py" \
+  "$SRC/package/OpenAppFilter/open-app-filter/src/fwx_ubus.c" \
+  "$SRC/package/OpenAppFilter/luci-app-oaf/luasrc/controller/oaf_feature.lua"
 if grep -q 'libcurl' "$SRC/package/OpenAppFilter/open-app-filter/Makefile"; then
   echo "::error::appfilter 仍依赖 libcurl（应离线导入特征库）"; exit 1
 fi
