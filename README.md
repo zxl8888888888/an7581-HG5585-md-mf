@@ -6,8 +6,9 @@
 
 | 机型 | 平台 | 说明 |
 |---|---|---|
-| 烽火 XG-040G-MD / MF | AN7581 | FTTR 主猫（MD/MF 为不同批次硬件） |
-| 烽火 HG5382a    /    | AN7581 | FTTR 主猫 |
+| 烽火 XG-040G-MD      | AN7581 | FTTR 主猫 |
+| 烽火 XG-040G-MF      | AN7583 | FTTR 主猫 |
+| 烽火 HG5382a         | AN7581 | FTTR 主猫 |
 | 中兴 HG5585F-CT / CU | AN7581 | FTTR 主猫 |
 | 华三 HM2004-DU | AN7581 + MT7916 | FTTR 母猫（首刷前务必备份 factory 分区） |
 
