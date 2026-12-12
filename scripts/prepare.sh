@@ -147,13 +147,17 @@ endg
 #   三个机型（HG5382A/an7581、MD/an7581、MF/an7583）共用，内核模块按各自 target 重新编译
 # ---------------------------------------------------------------
 group "集成 OAF 源码与独立特征库"
-# PonWrt/onu feed 自带旧版 appfilter（6.x/v2.0），会与本地 7.0.3 冲突；
-# luci-app-oaf 若也来自 feed 同样移除，统一使用 package/OpenAppFilter。
-for name in appfilter luci-app-oaf; do
+# PonWrt/onu feed 自带旧版 appfilter（6.x/v2.0），会与本地 7.0.3 冲突。
+# 注意：feed 里的目录名是 open-app-filter，但 Makefile 的 PKG_NAME 是 appfilter；
+# 只按 appfilter 名字删会漏掉它，导致固件装进旧版 oafd（没有 import_feature）。
+# 三个名字都清理，并复查 feed 中不再存在这些包目录/符号链接。
+for name in appfilter open-app-filter luci-app-oaf; do
   find "$SRC/package/feeds" -maxdepth 4 -name "$name" -prune -exec rm -rf {} + 2>/dev/null || true
 done
-if find "$SRC/package/feeds" -maxdepth 4 -name appfilter -print -quit | grep -q .; then
-  echo "::error::feed 中仍有旧 appfilter，未清理干净"; exit 1
+if find "$SRC/package/feeds" -maxdepth 4 \
+    \( -name appfilter -o -name open-app-filter -o -name luci-app-oaf \) \
+    -print -quit | grep -q .; then
+  echo "::error::feed 中仍有旧 OAF 包（appfilter/open-app-filter/luci-app-oaf）"; exit 1
 fi
 
 for p in OpenAppFilter oaf-feature; do
@@ -162,6 +166,10 @@ for p in OpenAppFilter oaf-feature; do
   cp -a "$REPO/package/$p" "$SRC/package/$p"
 done
 
+grep -q '^PKG_VERSION:=7.0.3$' "$SRC/package/OpenAppFilter/open-app-filter/Makefile" || {
+  echo "::error::本地 appfilter 不是 7.0.3"; exit 1; }
+grep -q '^PKG_RELEASE:=10$' "$SRC/package/OpenAppFilter/open-app-filter/Makefile" || {
+  echo "::error::本地 appfilter 不是 r10"; exit 1; }
 [ -f "$SRC/package/OpenAppFilter/oaf/src/fwx_client.c" ] || {
   echo "::error::OAF 内核源码未复制完整"; exit 1; }
 grep -q 'fwx_is_lan_dev' "$SRC/package/OpenAppFilter/oaf/src/fwx_client.c" || {
