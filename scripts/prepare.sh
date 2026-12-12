@@ -875,9 +875,12 @@ make defconfig
 
 # HG5382A 反向断言：QModem / 短信转发 / 打印服务器不得因依赖残留被带入
 if [ "$MODEL" = "hg5382a" ]; then
-  if grep -Eq '^CONFIG_PACKAGE_(.*qmodem.*|.*sms-forwarder.*|.*sms_forwarder.*|.*p910nd.*|.*printer.*|.*qfirehose.*)=y$' .config; then
+  # 只匹配真正的 QModem/打印“包”符号，不能误伤 qmodem_INCLUDE_* /
+  # qmodem_USE_* 这类包内 Kconfig 子选项（它们即使未被安装也可能默认为 y）。
+  MODEM_PRINTER_RE='^CONFIG_PACKAGE_(luci-app-qmodem[^=]*|qmodem([-_][a-z][^=]*)?|sms-forwarder[^=]*|sms_forwarder[^=]*|p910nd|luci-app-p910nd|luci-i18n-p910nd[^=]*|kmod-usb-printer|printer-support|qfirehose)=y$'
+  if grep -Eq "$MODEM_PRINTER_RE" .config; then
     echo "::error::HG5382A 不应包含 QModem / 短信转发 / 打印服务器"
-    grep -E '^CONFIG_PACKAGE_.*(qmodem|sms-forwarder|sms_forwarder|p910nd|printer|qfirehose)' .config || true
+    grep -E "$MODEM_PRINTER_RE" .config || true
     exit 1
   fi
   for p in kmod-usb-printer p910nd luci-app-p910nd luci-i18n-p910nd-zh-cn; do

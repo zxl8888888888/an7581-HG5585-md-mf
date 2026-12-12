@@ -16,6 +16,12 @@ class ModelConfigTest(unittest.TestCase):
         self.assertIn('SEED="$SEED_FILTERED"', self.prepare)
         self.assertIn("不应包含 QModem / 短信转发 / 打印服务器", self.prepare)
 
+    def test_qmodem_kconfig_suboptions_do_not_count_as_packages(self):
+        # qmodem_INCLUDE_* 是包内 Kconfig 子选项，即使包未安装也可能默认 y，
+        # HG5382A 的断言不能把这类 y 误判成“装了 QModem 包”。
+        self.assertIn("qmodem([-_][a-z]", self.prepare)
+        self.assertNotIn("CONFIG_PACKAGE_.*qmodem.*=y", self.prepare)
+
     def test_hg5382a_is_excluded_from_qmodem_required_list(self):
         self.assertIn('if [ "$MODEL" != "hg5382a" ]', self.prepare)
         self.assertIn("REQUIRED_MODEL_PKGS", self.prepare)
