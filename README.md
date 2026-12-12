@@ -58,6 +58,14 @@
 - 通用升级：LuCI「系统 → 备份/升级」上传对应 `.itb`，保留配置升级
 - 刷机有变砖风险，请自备 TTL 恢复手段
 
+## R11 变更（2026-12-12）
+
+- **HG5382A**：移除 QModem 全家（含短信转发）和打印服务器（p910nd / kmod-usb-printer / printer-support）；MD/MF 保持原有 QModem 与打印功能。
+- **HG5382A / MD（AN7581）**：软件 AES 路径更新为 ARM64 + NEON/bit-sliced（BS）+ XTS，关闭 ARMv8 Crypto Extensions 指令路径（AN7581 Cortex-A53 不支持）。
+- **XG-040G-MF（AN7583）**：硬件 AES 保持 ARMv8 Crypto Extensions，并补齐 NEON 回退、BS、XTS；构建时新增实际内核 `.config` 断言。
+- **OAF**：修正 feed 中 `open-app-filter` 目录漏清理导致旧版 appfilter/kmod 混装的问题；新固件强制使用本地 7.0.3-r10。
+- 三机型回归测试与构建前 AES/QModem/打印包断言全部通过后才允许出包，版本升到 **R11**。
+
 ## OAF 家长控制（内置）
 
 自 R09 起，HG5382A / MD / MF 固件自动编入 OAF；R10 增加主程序与 LuCI 的接口配对检查，防止旧 `appfilter` 主程序与新版 `fwx/common` 界面混装导致特征库导入失败：

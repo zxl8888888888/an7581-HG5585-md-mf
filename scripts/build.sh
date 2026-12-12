@@ -49,23 +49,34 @@ if [ -z "$KCFG_BUILT" ]; then
 fi
 echo "内核配置: ${KCFG_BUILT#$SRC/}"
 if [ "$MODEL" = "xg-040g-mf" ]; then
-  grep -qE '^CONFIG_CRYPTO_AES_ARM64_CE_BLK=y$' "$KCFG_BUILT" || {
-    echo "::error::MF 缺少 ARMv8 AES 硬件加速（CONFIG_CRYPTO_AES_ARM64_CE_BLK=y）"
-    exit 1;
-  }
-  echo "AES 硬件加速: 已编入（ARMv8 Crypto Extensions）"
-elif [ "$MODEL" = "xg-040g-md" ] || [ "$MODEL" = "hg5382a" ]; then
-  for s in CONFIG_CRYPTO_AES CONFIG_CRYPTO_AEAD; do
+  for s in CONFIG_CRYPTO_AES_ARM64_CE CONFIG_CRYPTO_AES_ARM64_CE_BLK \
+           CONFIG_CRYPTO_AES_ARM64_NEON_BLK CONFIG_CRYPTO_AES_ARM64_BS \
+           CONFIG_CRYPTO_GHASH_ARM64_CE CONFIG_CRYPTO_XTS; do
     grep -qE "^${s}=y$" "$KCFG_BUILT" || {
-      echo "::error::HG5382A / MD 缺少 AES/AEAD 软件加速（${s}=y）"
+      echo "::error::MF 缺少 ARMv8 AES 硬件/回退配置（${s}=y）"
       exit 1;
     }
   done
-  if grep -qE '^CONFIG_CRYPTO_(AES_ARM64|GHASH_ARM64_CE)(_[A-Z0-9_]+)?=y$' "$KCFG_BUILT"; then
-    echo "::error::HG5382A / MD 检测到 ARMv8 AES 硬件加速配置，与软件加速要求不符"
+  if grep -qE '^CONFIG_KERNEL_MODE_NEON=y$' "$KCFG_BUILT"; then
+    echo "MF AES 硬件加速: 已编入（ARMv8 Crypto Extensions + NEON 回退）"
+  else
+    echo "::error::MF 缺少 CONFIG_KERNEL_MODE_NEON=y，ARMv8 AES 无法启用"
     exit 1
   fi
-  echo "HG5382A / MD AES 软件加速: 已编入（AES/AEAD 软件实现，ARMv8 AES 指令加速关闭）"
+elif [ "$MODEL" = "xg-040g-md" ] || [ "$MODEL" = "hg5382a" ]; then
+  for s in CONFIG_CRYPTO_AES CONFIG_CRYPTO_AEAD CONFIG_CRYPTO_AES_ARM64 \
+           CONFIG_CRYPTO_AES_ARM64_NEON_BLK CONFIG_CRYPTO_AES_ARM64_BS \
+           CONFIG_CRYPTO_XTS; do
+    grep -qE "^${s}=y$" "$KCFG_BUILT" || {
+      echo "::error::HG5382A / MD 缺少 ARM64/NEON 软件 AES 配置（${s}=y）"
+      exit 1;
+    }
+  done
+  if grep -qE '^CONFIG_CRYPTO_(AES_ARM64_CE|AES_ARM64_CE_BLK|AES_ARM64_CE_CCM|GHASH_ARM64_CE)=y$' "$KCFG_BUILT"; then
+    echo "::error::HG5382A / MD 不应启用 ARMv8 Crypto Extensions CE 指令路径"
+    exit 1
+  fi
+  echo "HG5382A / MD AES 软件加速: 已编入（ARM64/NEON/BS，CE 指令关闭）"
 fi
 grep -E '^CONFIG_CRYPTO_(AES|AEAD|AES_ARM64|GHASH_ARM64_CE)' "$KCFG_BUILT" || true
 if grep -qE '^CONFIG_CRYPTO_DEV_EIP93=[ym]$' "$KCFG_BUILT"; then

@@ -22,6 +22,16 @@ case "$MODEL:$SUBTARGET" in
   *) echo "::error::机型与 Airoha 子目标不匹配: ${MODEL} / ${SUBTARGET}"; exit 1 ;;
 esac
 
+# HG5382A 用户要求：不装 QModem（含短信转发）和打印服务器（p910nd/
+# kmod-usb-printer/printer-support）。正式版共用 seed.config，因此在此
+# 按机型过滤，不改动 MD/MF 的 QModem/打印功能。
+if [ "$MODEL" = "hg5382a" ]; then
+  SEED_FILTERED="$(mktemp)"
+  grep -vE '^CONFIG_PACKAGE_(.*qmodem.*|.*sms-forwarder.*|.*sms_forwarder.*|.*p910nd.*|.*printer.*|.*qfirehose.*)=' "$SEED" > "$SEED_FILTERED"
+  SEED="$SEED_FILTERED"
+  echo "HG5382A：已从 seed 过滤 QModem / 短信转发 / 打印服务器"
+fi
+
 group(){ echo "::group::$*"; }
 endg(){ echo "::endgroup::"; }
 
@@ -68,8 +78,10 @@ fi
 endg
 
 # ---------------------------------------------------------------
-# 1.5) AES：MF 使用 ARMv8 CPU 指令加速，HG5382A / MD 使用软件 AES/AEAD。
-#   三者均保留 EIP93 独立加密引擎（由 seed.config 的 kmod 自动选中）。
+# 1.5) AES：MF（AN7583）使用 ARMv8 Crypto Extensions 硬件加速；
+#      HG5382A / MD（AN7581，Cortex-A53 无 ARMv8 AES CE）使用软件 AES：
+#      通用 AES + arm64 AES + NEON/bit-sliced（BS）实现。
+#      三者均保留 EIP93 独立加密引擎（由 seed.config 的 kmod 自动选中）。
 # ---------------------------------------------------------------
 group "配置 AES 加速"
 KCFG="target/linux/airoha/${SUBTARGET}/config-6.18"
@@ -84,35 +96,30 @@ set_kconfig(){
   fi
 }
 if [ "$MODEL" = "xg-040g-mf" ]; then
-  for s in CONFIG_CRYPTO_AES_ARM64 CONFIG_CRYPTO_AES_ARM64_BS \
-           CONFIG_CRYPTO_AES_ARM64_CE CONFIG_CRYPTO_AES_ARM64_CE_BLK \
-           CONFIG_CRYPTO_AES_ARM64_CE_CCM CONFIG_CRYPTO_AES_ARM64_NEON_BLK \
-           CONFIG_CRYPTO_GHASH_ARM64_CE CONFIG_CRYPTO_SHA1_ARM64_CE \
-           CONFIG_CRYPTO_SHA256_ARM64 CONFIG_CRYPTO_SHA2_ARM64_CE \
-           CONFIG_CRYPTO_SHA512_ARM64; do
+  # AN7583: ARMv8 Crypto Extensions 硬件路径 + NEON 软件回退 + XTS 模式。
+  for s in CONFIG_CRYPTO_AES_ARM64 CONFIG_CRYPTO_AES_ARM64_BS            CONFIG_CRYPTO_AES_ARM64_CE CONFIG_CRYPTO_AES_ARM64_CE_BLK            CONFIG_CRYPTO_AES_ARM64_CE_CCM CONFIG_CRYPTO_AES_ARM64_NEON_BLK            CONFIG_CRYPTO_GHASH_ARM64_CE CONFIG_CRYPTO_SHA1_ARM64_CE            CONFIG_CRYPTO_SHA256_ARM64 CONFIG_CRYPTO_SHA2_ARM64_CE            CONFIG_CRYPTO_SHA512_ARM64 CONFIG_CRYPTO_XTS; do
     set_kconfig "$s" "${s}=y"
   done
-  for s in CONFIG_CRYPTO_AES_ARM64_CE CONFIG_CRYPTO_AES_ARM64_CE_BLK \
-           CONFIG_CRYPTO_AES_ARM64_BS CONFIG_CRYPTO_GHASH_ARM64_CE; do
+  for s in CONFIG_CRYPTO_AES_ARM64_CE CONFIG_CRYPTO_AES_ARM64_CE_BLK            CONFIG_CRYPTO_AES_ARM64_NEON_BLK CONFIG_CRYPTO_AES_ARM64_BS            CONFIG_CRYPTO_GHASH_ARM64_CE CONFIG_CRYPTO_XTS; do
     grep -qE "^${s}=y$" "$KCFG" || { echo "::error::内核配置未写入 ${s}"; exit 1; }
   done
-  echo "MF：ARMv8 AES 硬件加速已启用"
+  echo "MF：ARMv8 Crypto Extensions + NEON 回退 AES 加速已启用"
 elif [ "$MODEL" = "xg-040g-md" ] || [ "$MODEL" = "hg5382a" ]; then
-  for s in CONFIG_CRYPTO_AES CONFIG_CRYPTO_AEAD CONFIG_CRYPTO_AEAD2 \
-           CONFIG_CRYPTO_CTR CONFIG_CRYPTO_CCM CONFIG_CRYPTO_GCM \
-           CONFIG_CRYPTO_GHASH; do
+  # AN7581: Cortex-A53 有 NEON，但没有 ARMv8 AES Crypto Extensions。
+  # 启用 arm64 AES/NEON/BS（比通用 C 快，且 AN7581 可执行），关闭 CE 指令路径。
+  for s in CONFIG_CRYPTO_AES CONFIG_CRYPTO_AEAD CONFIG_CRYPTO_AEAD2            CONFIG_CRYPTO_CTR CONFIG_CRYPTO_CCM CONFIG_CRYPTO_GCM            CONFIG_CRYPTO_GHASH CONFIG_CRYPTO_AES_ARM64            CONFIG_CRYPTO_AES_ARM64_NEON_BLK CONFIG_CRYPTO_AES_ARM64_BS            CONFIG_CRYPTO_XTS; do
     set_kconfig "$s" "${s}=y"
   done
-  for s in CONFIG_CRYPTO_AES_ARM64 CONFIG_CRYPTO_AES_ARM64_BS \
-           CONFIG_CRYPTO_AES_ARM64_CE CONFIG_CRYPTO_AES_ARM64_CE_BLK \
-           CONFIG_CRYPTO_AES_ARM64_CE_CCM CONFIG_CRYPTO_AES_ARM64_NEON_BLK \
-           CONFIG_CRYPTO_GHASH_ARM64_CE; do
+  for s in CONFIG_CRYPTO_AES_ARM64_CE CONFIG_CRYPTO_AES_ARM64_CE_BLK            CONFIG_CRYPTO_AES_ARM64_CE_CCM CONFIG_CRYPTO_GHASH_ARM64_CE; do
     set_kconfig "$s" "# ${s} is not set"
     grep -qE "^# ${s} is not set$" "$KCFG" || { echo "::error::HG5382A / MD 软件 AES 配置未写入 ${s}"; exit 1; }
   done
-  echo "HG5382A / MD：AES/AEAD 软件加速已启用，ARMv8 AES 指令加速已关闭"
+  for s in CONFIG_CRYPTO_AES CONFIG_CRYPTO_AEAD CONFIG_CRYPTO_AES_ARM64            CONFIG_CRYPTO_AES_ARM64_NEON_BLK CONFIG_CRYPTO_AES_ARM64_BS            CONFIG_CRYPTO_XTS; do
+    grep -qE "^${s}=y$" "$KCFG" || { echo "::error::HG5382A / MD 缺少软件 AES 配置 ${s}"; exit 1; }
+  done
+  echo "HG5382A / MD：ARM64/NEON/BS 软件 AES 优化已启用（CE 指令路径关闭）"
 fi
-grep -E '^CONFIG_CRYPTO_(AES|AEAD|GCM|GHASH|CTR|CCM)' "$KCFG"
+grep -E '^CONFIG_CRYPTO_(AES|AEAD|GCM|GHASH|CTR|CCM|XTS)' "$KCFG"
 endg
 
 # ---------------------------------------------------------------
@@ -866,6 +873,20 @@ QFIREHOSE
 fi
 make defconfig
 
+# HG5382A 反向断言：QModem / 短信转发 / 打印服务器不得因依赖残留被带入
+if [ "$MODEL" = "hg5382a" ]; then
+  if grep -Eq '^CONFIG_PACKAGE_(.*qmodem.*|.*sms-forwarder.*|.*sms_forwarder.*|.*p910nd.*|.*printer.*|.*qfirehose.*)=y$' .config; then
+    echo "::error::HG5382A 不应包含 QModem / 短信转发 / 打印服务器"
+    grep -E '^CONFIG_PACKAGE_.*(qmodem|sms-forwarder|sms_forwarder|p910nd|printer|qfirehose)' .config || true
+    exit 1
+  fi
+  for p in kmod-usb-printer p910nd luci-app-p910nd luci-i18n-p910nd-zh-cn; do
+    grep -q "^CONFIG_PACKAGE_${p}=y$" .config && {
+      echo "::error::HG5382A 仍选中 ${p}"; exit 1; }
+  done
+  echo "HG5382A：QModem / 打印服务器已确认移除"
+fi
+
 # ccache 是构建加速项，未生效不阻塞出固件，但要显式告警
 if grep -q "^CONFIG_CCACHE=y$" .config; then
   echo "ccache: 已启用"
@@ -959,8 +980,12 @@ echo "supported_devices 补全完成（AN7581 +8 / AN7583 +2）"
 endg
 
 # 严格校验：用户要求的包必须全部入选
+REQUIRED_MODEL_PKGS=""
+if [ "$MODEL" != "hg5382a" ]; then
+  REQUIRED_MODEL_PKGS="luci-app-qmodem-next qmodem sms-forwarder-next"
+fi
 for p in luci-app-onu luci-app-pon-status airoha-ponctl airoha-pond airoha-pon-debug \
-         luci-app-airoha-npu luci-app-qmodem-next qmodem sms-forwarder-next luci-app-openclash \
+         luci-app-airoha-npu luci-app-openclash \
          luci-app-cpufreq \
          zoneinfo-core zoneinfo-asia \
          luci-theme-argon luci-i18n-base-zh-cn \
@@ -974,7 +999,7 @@ for p in luci-app-onu luci-app-pon-status airoha-ponctl airoha-pond airoha-pon-d
          luci-compat \
          appfilter kmod-oaf luci-app-oaf oaf-feature libuci-lua luci-lib-jsonc luci-lua-runtime \
          udpxy luci-app-udpxy luci-i18n-udpxy-zh-cn \
-         jq bash ${EXTRA_REQUIRED_PKGS:-}; do
+         jq bash ${REQUIRED_MODEL_PKGS} ${EXTRA_REQUIRED_PKGS:-}; do
   if ! grep -q "^CONFIG_PACKAGE_${p}=y$" .config; then
     echo "::error::配置缺少 ${p}"
     exit 1
