@@ -354,9 +354,12 @@ install -m 0644 "$REPO/config/overlay/usr/share/rpcd/acl.d/pon-status.json" \
                 "$OVL/usr/share/rpcd/acl.d/pon-status.json"
 
 # 覆盖上游分类，把打印机服务器放到“服务”菜单。
-mkdir -p "$OVL/usr/share/luci/menu.d"
-install -m 0644 "$REPO/config/overlay/usr/share/luci/menu.d/luci-app-p910nd.json" \
-                "$OVL/usr/share/luci/menu.d/luci-app-p910nd.json"
+# HG5382A 不装打印服务器，不能把 p910nd 菜单/ACL 覆盖进 rootfs。
+if [ "$MODEL" != "hg5382a" ]; then
+  mkdir -p "$OVL/usr/share/luci/menu.d"
+  install -m 0644 "$REPO/config/overlay/usr/share/luci/menu.d/luci-app-p910nd.json" \
+                  "$OVL/usr/share/luci/menu.d/luci-app-p910nd.json"
+fi
 
 BUILD_TIME="$(TZ='Asia/Shanghai' date '+%Y-%m-%d %H:%M')"
 cat > "$OVL/www/luci-static/resources/view/status/include/10_system.js" <<'JSEOF'
@@ -618,6 +621,7 @@ uci commit network
 exit 0
 LAN25G
 
+if [ "$MODEL" != "hg5382a" ]; then
 # 3.66 QModem v3.2.0 rpcd 加载链修复：rpcd 分发脚本漏加载 cmds/<vendor>.sh，
 #     quectel 专属 cmd_*（型号/制造商/固件版本/温度/电压）函数不存在 →
 #     概览页 base_info 只剩 AT端口/连接状态。幂等补丁：已含加载行或 main
@@ -659,6 +663,7 @@ done
 uci commit sms_forwarder
 exit 0
 SMSF
+fi
 
 # 3.6 代理转发调优：TCP 缓冲扩容 + conntrack 上限 + dnsmasq 缓存。
 #     OpenClash/SSR-Plus 向代理服务器发起的出站连接是本机 TCP，BBR 配合大缓冲

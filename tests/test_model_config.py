@@ -16,6 +16,14 @@ class ModelConfigTest(unittest.TestCase):
         self.assertIn('SEED="$SEED_FILTERED"', self.prepare)
         self.assertIn("不应包含 QModem / 短信转发 / 打印服务器", self.prepare)
 
+    def test_hg5382a_skips_qmodem_printer_overlay_files(self):
+        # 仅有包过滤不够：p910nd 菜单、qmodem rpcd 修复、sms_forwarder 修复
+        # 都是 prepare.sh 直接写进 rootfs files overlay 的，必须同样跳过。
+        self.assertGreaterEqual(self.prepare.count('if [ "$MODEL" != "hg5382a" ]'), 3)
+        self.assertIn('luci-app-p910nd.json', self.prepare)
+        self.assertIn('95-qmodem-rpcd-cmds', self.prepare)
+        self.assertIn('94-smsf-apitype', self.prepare)
+
     def test_qmodem_kconfig_suboptions_do_not_count_as_packages(self):
         # qmodem_INCLUDE_* 是包内 Kconfig 子选项，即使包未安装也可能默认 y，
         # HG5382A 的断言不能把这类 y 误判成“装了 QModem 包”。
